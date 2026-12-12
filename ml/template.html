@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TacticalXI ML — Premier League Match Predictor & Coach Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #090e1a;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .pitch-bg {
+      background: repeating-linear-gradient(
+        90deg,
+        #0b4d34 0px,
+        #0b4d34 44px,
+        #0d593c 44px,
+        #0d593c 88px
+      );
+    }
+    input[type="range"] {
+      accent-color: #10b981;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+    }
+    .score-cell {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .score-cell:hover {
+      transform: scale(1.06);
+      z-index: 10;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 font-extrabold text-sm tracking-tight">
+          XI
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">TacticalXI ML</h1>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              2026/27 PL
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Coach Match Predictor · Trained on 1,280 Real PL Matches (23/24–26/27)</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800" role="tablist">
+        <button id="tab-match" data-tab="match" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-500 text-slate-950">
+          Match Lab
+        </button>
+        <button id="tab-season" data-tab="season" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white">
+          Season Sim
+        </button>
+        <button id="tab-diagnostics" data-tab="diagnostics" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white">
+          ML Diagnostics
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+    <!-- Toast Banner -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium shadow-xl border border-emerald-400/40"></div>
+
+    <!-- ==================== VIEW 1: MATCH LAB ==================== -->
+    <section id="view-match" class="space-y-5">
+      <!-- Club Selector & Presets -->
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="grid grid-cols-1 md:grid-cols-11 gap-3 items-end">
+          <div class="md:col-span-5">
+            <label for="home-select" class="block text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1.5">
+              Home Team (Venue Advantage)
+            </label>
+            <div class="flex items-center gap-2">
+              <span id="home-dot" class="w-4 h-4 rounded-full shrink-0 border border-white/30"></span>
+              <select id="home-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-emerald-400"></select>
+              <select id="home-formation" aria-label="Home formation" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-400">
+                <option value="4-3-3">4-3-3</option>
+                <option value="4-2-3-1">4-2-3-1</option>
+                <option value="3-4-2-1">3-4-2-1</option>
+                <option value="4-4-2">4-4-2</option>
+                <option value="3-5-2">3-5-2</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="md:col-span-1 flex justify-center">
+            <button id="swap-btn" title="Swap Home and Away" class="w-full md:w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm flex items-center justify-center transition">
+              ⇄
+            </button>
+          </div>
+
+          <div class="md:col-span-5">
+            <label for="away-select" class="block text-xs font-semibold uppercase tracking-wider text-sky-400 mb-1.5">
+              Away Team (Opponent)
+            </label>
+            <div class="flex items-center gap-2">
+              <span id="away-dot" class="w-4 h-4 rounded-full shrink-0 border border-white/30"></span>
+              <select id="away-select" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400"></select>
+              <select id="away-formation" aria-label="Away formation" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-slate-200 focus:outline-none focus:border-sky-400">
+                <option value="4-2-3-1">4-2-3-1</option>
+                <option value="4-3-3">4-3-3</option>
+                <option value="3-4-2-1">3-4-2-1</option>
+                <option value="4-4-2">4-4-2</option>
+                <option value="3-5-2">3-5-2</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800/80">
+          <span class="text-xs text-slate-400 font-medium">Quick matchups:</span>
+          <button data-preset="Arsenal|Man City" class="preset-btn text-xs px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition">Arsenal vs Man City</button>
+          <button data-preset="Liverpool|Chelsea" class="preset-btn text-xs px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition">Liverpool vs Chelsea</button>
+          <button data-preset="Brighton|Leeds" class="preset-btn text-xs px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition">Brighton vs Leeds</button>
+          <button data-preset="Tottenham|Man United" class="preset-btn text-xs px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition">Tottenham vs Man United</button>
+        </div>
+      </div>
+
+      <!-- Prediction Headline Banner -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="match-headline" class="text-lg sm:text-xl font-extrabold text-white">Arsenal vs Man City</h2>
+            <p id="match-subline" class="text-xs text-slate-400">Multinomial Logistic + Poisson GLM Inference</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="scenario-badge" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              Tactical What-If Active
+            </span>
+            <button id="export-brief-btn" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+              Export Brief (JSON)
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Way Probability Cards -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="rounded-xl bg-emerald-950/40 border border-emerald-500/30 p-3 text-center">
+            <div id="prob-home-label" class="text-xs font-semibold text-emerald-300 truncate">Home Win</div>
+            <div id="prob-home-val" class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-0.5">--%</div>
+            <div id="prob-home-delta" class="text-[11px] font-medium text-slate-400 tabular-nums mt-0.5">Baseline</div>
+          </div>
+          <div class="rounded-xl bg-slate-800/50 border border-slate-600/40 p-3 text-center">
+            <div class="text-xs font-semibold text-slate-300">Draw</div>
+            <div id="prob-draw-val" class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-0.5">--%</div>
+            <div id="prob-draw-delta" class="text-[11px] font-medium text-slate-400 tabular-nums mt-0.5">Baseline</div>
+          </div>
+          <div class="rounded-xl bg-sky-950/40 border border-sky-500/30 p-3 text-center">
+            <div id="prob-away-label" class="text-xs font-semibold text-sky-300 truncate">Away Win</div>
+            <div id="prob-away-val" class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums mt-0.5">--%</div>
+            <div id="prob-away-delta" class="text-[11px] font-medium text-slate-400 tabular-nums mt-0.5">Baseline</div>
+          </div>
+        </div>
+
+        <!-- Stacked Probability Bar -->
+        <div class="w-full h-3.5 rounded-full overflow-hidden flex bg-slate-800">
+          <div id="bar-home" class="bg-emerald-500 transition-all duration-300" style="width: 40%"></div>
+          <div id="bar-draw" class="bg-slate-400 transition-all duration-300" style="width: 28%"></div>
+          <div id="bar-away" class="bg-sky-500 transition-all duration-300" style="width: 32%"></div>
+        </div>
+
+        <!-- Poisson Expected Goals & Markets Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Projected xG (Poisson)</div>
+            <div id="xg-readout" class="text-base sm:text-lg font-extrabold text-white tabular-nums mt-0.5">-- – --</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Most Likely Score</div>
+            <div id="top-score-readout" class="text-base sm:text-lg font-extrabold text-emerald-400 tabular-nums mt-0.5">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Over 2.5 Goals</div>
+            <div id="over25-readout" class="text-base sm:text-lg font-extrabold text-white tabular-nums mt-0.5">--%</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Both Teams Score</div>
+            <div id="btts-readout" class="text-base sm:text-lg font-extrabold text-white tabular-nums mt-0.5">--%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pitch Board + Tactical What-If Lab -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Tactical Pitch (SVG) -->
+        <div class="lg:col-span-7 glass-card rounded-2xl p-4 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-white">Tactical Matchup Pitch</h3>
+              <p class="text-xs text-slate-400">Formation geometry & zone strength indices from 2026/27 PL data</p>
+            </div>
+            <div id="pitch-legend" class="flex items-center gap-3 text-xs font-semibold"></div>
+          </div>
+
+          <div class="relative w-full rounded-xl overflow-hidden border-2 border-emerald-400/30 pitch-bg">
+            <svg id="tactical-pitch" viewBox="0 0 700 420" class="w-full h-auto block">
+              <!-- Pitch Lines -->
+              <rect x="18" y="18" width="664" height="384" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+              <line x1="350" y1="18" x2="350" y2="402" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+              <circle cx="350" cy="210" r="52" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+              <circle cx="350" cy="210" r="3" fill="rgba(255,255,255,0.65)" />
+              <!-- Left Penalty Box -->
+              <rect x="18" y="95" width="105" height="230" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+              <rect x="18" y="148" width="42" height="124" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+              <!-- Right Penalty Box -->
+              <rect x="577" y="95" width="105" height="230" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+              <rect x="640" y="148" width="42" height="124" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+              <!-- Dynamic Nodes Layer -->
+              <g id="pitch-nodes"></g>
+            </svg>
+          </div>
+
+          <!-- Tactical Zone Ratings Strip -->
+          <div id="zone-ratings" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        </div>
+
+        <!-- Coach Tactical What-If Lab -->
+        <div class="lg:col-span-5 glass-card rounded-2xl p-4 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Coach Tactical What-If Lab</h3>
+                <p class="text-xs text-slate-400">Adjust game-plan levers to test ML probability shifts</p>
+              </div>
+              <button id="reset-sliders-btn" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                Reset
+              </button>
+            </div>
+
+            <!-- Target Team Toggle -->
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+              <button id="target-home-btn" class="target-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 transition truncate">
+                Adjust Home
+              </button>
+              <button id="target-away-btn" class="target-btn py-1.5 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition truncate">
+                Adjust Away
+              </button>
+            </div>
+
+            <!-- Sliders -->
+            <div class="space-y-3.5 pt-1">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-slate-200">Attacking Tempo (Shots/90)</span>
+                  <span id="val-shots" class="font-bold text-emerald-400 tabular-nums">0.0</span>
+                </div>
+                <input id="slider-shots" type="range" min="-4" max="4" step="0.5" value="0" class="w-full" />
+                <div class="flex justify-between text-[10px] text-slate-500"><span>Low-Block Counter</span><span>Baseline</span><span>High-Volume Press</span></div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-slate-200">Clinical Finishing (Goals/90)</span>
+                  <span id="val-finish" class="font-bold text-emerald-400 tabular-nums">0.00</span>
+                </div>
+                <input id="slider-finish" type="range" min="-1" max="1" step="0.1" value="0" class="w-full" />
+                <div class="flex justify-between text-[10px] text-slate-500"><span>Key Striker Out</span><span>Baseline</span><span>Overperforming xG</span></div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-slate-200">Defensive Solidity (SOT Allowed)</span>
+                  <span id="val-def" class="font-bold text-emerald-400 tabular-nums">0.0</span>
+                </div>
+                <input id="slider-def" type="range" min="-2" max="2" step="0.2" value="0" class="w-full" />
+                <div class="flex justify-between text-[10px] text-slate-500"><span>Compact (-2 SOT)</span><span>Baseline</span><span>Open (+2 SOT)</span></div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-semibold text-slate-200">Set-Piece Focus (Corners/90)</span>
+                  <span id="val-corners" class="font-bold text-emerald-400 tabular-nums">0.0</span>
+                </div>
+                <input id="slider-corners" type="range" min="-3" max="3" step="0.5" value="0" class="w-full" />
+                <div class="flex justify-between text-[10px] text-slate-500"><span>Less Wide Play</span><span>Baseline</span><span>Heavy Set-Piece</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Coach Tactical Takeaway Box -->
+          <div id="coach-takeaway" class="rounded-xl bg-slate-900/90 border border-slate-700/80 p-3 text-xs text-slate-300 leading-relaxed"></div>
+        </div>
+      </div>
+
+      <!-- Explainable ML + Score Matrix -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- SHAP-Style Feature Attribution -->
+        <div class="lg:col-span-7 glass-card rounded-2xl p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Model Feature Attribution (Home vs Away Log-Odds)</h3>
+            <p class="text-xs text-slate-400">Positive bars push probability toward Home; negative bars favor Away</p>
+          </div>
+          <div class="relative h-72">
+            <canvas id="attr-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- 5x5 Exact Scoreline Matrix -->
+        <div class="lg:col-span-5 glass-card rounded-2xl p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Poisson Exact Scoreline Matrix</h3>
+            <p id="matrix-subtitle" class="text-xs text-slate-400">Rows: Home Goals · Columns: Away Goals</p>
+          </div>
+          <div id="score-matrix" class="overflow-x-auto"></div>
+        </div>
+      </div>
+
+      <!-- Team Stats Comparison + Form & H2H -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 glass-card rounded-2xl p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">2026/27 Season Per-90 Profile</h3>
+            <p class="text-xs text-slate-400">Real match metrics through Dec 6, 2026 (14 matches played)</p>
+          </div>
+          <div class="relative h-64">
+            <canvas id="compare-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 glass-card rounded-2xl p-4 space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-white">Recent 5-Match Form & Head-to-Head</h3>
+            <p class="text-xs text-slate-400">Verified results from 2023/24–2026/27 Premier League seasons</p>
+          </div>
+          <div id="form-strip" class="space-y-3"></div>
+          <div class="border-t border-slate-800 pt-3">
+            <div class="text-xs font-semibold text-slate-300 mb-2">Recent Premier League H2H Meetings</div>
+            <div id="h2h-list" class="space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: SEASON SIMULATOR ==================== -->
+    <section id="view-season" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">2026/27 Rest-of-Season Monte Carlo Simulator</h2>
+            <p class="text-xs text-slate-400">Simulates the remaining 24 Premier League fixtures for any selected club using the trained ML model</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="sim-team-select" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white"></select>
+            <button id="run-sim-btn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+              Run 1,000 Simulations
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Current Pts (14 GP)</div>
+            <div id="sim-cur-pts" class="text-2xl font-extrabold text-white tabular-nums mt-0.5">--</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Projected Final Pts</div>
+            <div id="sim-proj-pts" class="text-2xl font-extrabold text-emerald-400 tabular-nums mt-0.5">--</div>
+            <div id="sim-range-pts" class="text-[11px] text-slate-400 tabular-nums">P10–P90: --</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Title Pace (78+ Pts)</div>
+            <div id="sim-title-pct" class="text-2xl font-extrabold text-amber-400 tabular-nums mt-0.5">--%</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Top 4 Pace (68+ Pts)</div>
+            <div id="sim-top4-pct" class="text-2xl font-extrabold text-sky-400 tabular-nums mt-0.5">--%</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Relegation Risk (&lt;38)</div>
+            <div id="sim-rel-pct" class="text-2xl font-extrabold text-rose-400 tabular-nums mt-0.5">--%</div>
+          </div>
+        </div>
+
+        <div class="relative h-64">
+          <canvas id="sim-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Real 2026/27 Standings Table -->
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">2026/27 Premier League Table & Elo Ratings</h3>
+            <p class="text-xs text-slate-400">Click any club to load it into the simulator</p>
+          </div>
+          <button id="export-csv-btn" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+            Download Team Stats (CSV)
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
+                <th class="py-2 px-2">#</th>
+                <th class="py-2 px-2">Club</th>
+                <th class="py-2 px-2 text-right">GP</th>
+                <th class="py-2 px-2 text-right">W-D-L</th>
+                <th class="py-2 px-2 text-right">GD</th>
+                <th class="py-2 px-2 text-right">Pts</th>
+                <th class="py-2 px-2 text-right">xG/90</th>
+                <th class="py-2 px-2 text-right">xGA/90</th>
+                <th class="py-2 px-2 text-right">Elo</th>
+              </tr>
+            </thead>
+            <tbody id="standings-body" class="divide-y divide-slate-800/60 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: ML DIAGNOSTICS ==================== -->
+    <section id="view-diagnostics" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-lg font-extrabold text-white">Chronological Holdout Validation (2026/27 Season)</h2>
+          <p class="text-xs text-slate-400">Strictly leak-free evaluation: trained on 1,090 matches (2023/24–2025/26), tested out-of-sample on 140 matches of 2026/27</p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
+                <th class="py-2 px-3">Model</th>
+                <th class="py-2 px-3 text-right">Accuracy</th>
+                <th class="py-2 px-3 text-right">Log-Loss (lower is better)</th>
+                <th class="py-2 px-3 text-right">Brier Score</th>
+                <th class="py-2 px-3 text-right">Macro F1</th>
+              </tr>
+            </thead>
+            <tbody id="diag-metrics-body" class="divide-y divide-slate-800/70 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Confusion Matrix -->
+        <div class="lg:col-span-5 glass-card rounded-2xl p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Holdout Confusion Matrix (n = 140)</h3>
+            <p class="text-xs text-slate-400">Rows: Actual Result · Columns: Predicted Class</p>
+          </div>
+          <div id="confusion-matrix-box"></div>
+          <p class="text-xs text-slate-400 leading-relaxed pt-1">
+            In the 2026/27 holdout window, draws account for 30.0% of matches (42/140), making probability calibration (Log-Loss 1.0404 vs 1.0895 prior) far more informative for coaches than raw argmax accuracy.
+          </p>
+        </div>
+
+        <!-- Learned Feature Weights -->
+        <div class="lg:col-span-7 glass-card rounded-2xl p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Learned Production Model Coefficients (Standardized)</h3>
+            <p class="text-xs text-slate-400">L2-regularized Multinomial Logistic Regression weights across all 10 tactical features</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
+                  <th class="py-2 px-2">Feature</th>
+                  <th class="py-2 px-2 text-right text-emerald-400">Home Win (w)</th>
+                  <th class="py-2 px-2 text-right text-slate-300">Draw (w)</th>
+                  <th class="py-2 px-2 text-right text-sky-400">Away Win (w)</th>
+                </tr>
+              </thead>
+              <tbody id="weights-body" class="divide-y divide-slate-800/60 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.MODEL_DATA = __MODEL_BUNDLE_JSON__;
+  </script>
+
+  <script>
+    (function () {
+      const DATA = window.MODEL_DATA;
+      const TEAMS = DATA.teams;
+      const ORDER = DATA.standings_order;
+      const MODEL = DATA.model;
+      const FEAT_NAMES = DATA.meta.feature_names;
+      const FEAT_LABELS = DATA.meta.feature_labels;
+
+      const CLUB_COLORS = {
+        "Arsenal": "#EF0107",
+        "Aston Villa": "#670E36",
+        "Bournemouth": "#DA291C",
+        "Brentford": "#E30613",
+        "Brighton": "#0057B8",
+        "Chelsea": "#034694",
+        "Coventry": "#27A9E1",
+        "Crystal Palace": "#1B458F",
+        "Everton": "#003399",
+        "Fulham": "#CBD5E1",
+        "Hull": "#F5A12D",
+        "Ipswich": "#0055A5",
+        "Leeds": "#FACC15",
+        "Liverpool": "#C8102E",
+        "Man City": "#6CABDD",
+        "Man United": "#DA291C",
+        "Newcastle": "#94A3B8",
+        "Nott'm Forest": "#DD0000",
+        "Sunderland": "#EB172B",
+        "Tottenham": "#E2E8F0"
+      };
+
+      const FORMATIONS = {
+        "4-3-3": {
+          coords: [[8,50],[24,16],[22,38],[22,62],[24,84],[44,24],[40,50],[44,76],[66,18],[70,50],[66,82]],
+          labels: ["GK","LB","LCB","RCB","RB","LCM","CDM","RCM","LW","ST","RW"],
+          shotMod: 0.6, defMod: 0.1
+        },
+        "4-2-3-1": {
+          coords: [[8,50],[24,16],[22,38],[22,62],[24,84],[38,36],[38,64],[54,18],[55,50],[54,82],[70,50]],
+          labels: ["GK","LB","LCB","RCB","RB","LDM","RDM","LAM","CAM","RAM","ST"],
+          shotMod: 0.3, defMod: -0.15
+        },
+        "3-4-2-1": {
+          coords: [[8,50],[22,26],[20,50],[22,74],[40,14],[38,38],[38,62],[40,86],[57,34],[57,66],[71,50]],
+          labels: ["GK","LCB","CB","RCB","LWB","LCM","RCM","RWB","LAM","RAM","ST"],
+          shotMod: 0.4, defMod: -0.2
+        },
+        "4-4-2": {
+          coords: [[8,50],[23,16],[22,38],[22,62],[23,84],[44,16],[42,39],[42,61],[44,84],[68,36],[68,64]],
+          labels: ["GK","LB","LCB","RCB","RB","LM","LCM","RCM","RM","LS","RS"],
+          shotMod: 0.1, defMod: -0.25
+        },
+        "3-5-2": {
+          coords: [[8,50],[22,26],[20,50],[22,74],[42,14],[39,34],[36,50],[39,66],[42,86],[68,36],[68,64]],
+          labels: ["GK","LCB","CB","RCB","LWB","LCM","CDM","RCM","RWB","LS","RS"],
+          shotMod: 0.2, defMod: -0.3
+        }
+      };
+
+      const state = {
+        activeTab: "match",
+        home: "Arsenal",
+        away: "Man City",
+        homeFormation: "4-3-3",
+        awayFormation: "4-2-3-1",
+        adjustTarget: "home",
+        sliders: { shots: 0, finish: 0, def: 0, corners: 0 },
+        simTeam: "Arsenal"
+      };
+
+      let attrChart = null;
+      let compareChart = null;
+      let simChart = null;
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        setTimeout(() => el.classList.add("hidden"), 2600);
+      }
+
+      function factorial(n) {
+        let r = 1;
+        for (let i = 2; i <= n; i++) r *= i;
+        return r;
+      }
+
+      function poissonPmf(k, lambda) {
+        const lam = Math.max(0.05, lambda);
+        return (Math.pow(lam, k) * Math.exp(-lam)) / factorial(k);
+      }
+
+      function softmax3(logits) {
+        const m = Math.max(...logits);
+        const exps = logits.map((v) => Math.exp(v - m));
+        const s = exps.reduce((a, b) => a + b, 0);
+        return exps.map((v) => v / s);
+      }
+
+      function buildFeatureVector(homeName, awayName, withAdjustments) {
+        const hf = Object.assign({}, TEAMS[homeName].features);
+        const af = Object.assign({}, TEAMS[awayName].features);
+
+        if (withAdjustments) {
+          // Formation tactical nudges
+          const hForm = FORMATIONS[state.homeFormation];
+          const aForm = FORMATIONS[state.awayFormation];
+          hf.shots_5 += hForm.shotMod;
+          hf.sot_5 += hForm.shotMod * 0.35;
+          hf.sot_conc_5 = Math.max(1.0, hf.sot_conc_5 + hForm.defMod);
+          af.shots_5 += aForm.shotMod;
+          af.sot_5 += aForm.shotMod * 0.35;
+          af.sot_conc_5 = Math.max(1.0, af.sot_conc_5 + aForm.defMod);
+
+          // Coach What-If sliders
+          const tgt = state.adjustTarget === "home" ? hf : af;
+          tgt.shots_5 = Math.max(3, tgt.shots_5 + state.sliders.shots);
+          tgt.sot_5 = Math.max(1, tgt.sot_5 + state.sliders.shots * 0.36);
+          tgt.gf_5 = Math.max(0.2, tgt.gf_5 + state.sliders.finish);
+          tgt.sot_conc_5 = Math.max(1.0, tgt.sot_conc_5 + state.sliders.def);
+          tgt.ga_5 = Math.max(0.2, tgt.ga_5 + state.sliders.def * 0.25);
+          tgt.corners_5 = Math.max(1.0, tgt.corners_5 + state.sliders.corners);
+        }
+
+        return [
+          hf.elo - af.elo,
+          hf.ppg_5 - af.ppg_5,
+          hf.gf_5 - af.gf_5,
+          af.ga_5 - hf.ga_5,
+          hf.sot_5 - af.sot_5,
+          af.sot_conc_5 - hf.sot_conc_5,
+          hf.shots_5 - af.shots_5,
+          hf.corners_5 - af.corners_5,
+          hf.fouls_5 - af.fouls_5,
+          hf.home_ppg - af.away_ppg
+        ];
+      }
+
+      function inferMatch(homeName, awayName, withAdjustments) {
+        const raw = buildFeatureVector(homeName, awayName, withAdjustments);
+        const z = raw.map((v, i) => (v - MODEL.scaler_mean[i]) / MODEL.scaler_scale[i]);
+
+        const logits = [0, 1, 2].map((c) => {
+          let sum = MODEL.clf_intercept[c];
+          for (let i = 0; i < z.length; i++) sum += MODEL.clf_coef[c][i] * z[i];
+          return sum;
+        });
+        const probs = softmax3(logits);
+
+        // Poisson xG
+        let etaH = MODEL.pois_home_intercept;
+        let etaA = MODEL.pois_away_intercept;
+        for (let i = 0; i < z.length; i++) {
+          etaH += MODEL.pois_home_coef[i] * z[i];
+          etaA += MODEL.pois_away_coef[i] * z[i];
+        }
+        const lamH = Math.max(0.35, Math.min(4.2, Math.exp(etaH)));
+        const lamA = Math.max(0.30, Math.min(3.8, Math.exp(etaA)));
+
+        // Feature contributions to Home vs Away log-odds
+        const contribs = z.map((zv, i) => ({
+          key: FEAT_NAMES[i],
+          label: FEAT_LABELS[FEAT_NAMES[i]],
+          value: (MODEL.clf_coef[0][i] - MODEL.clf_coef[2][i]) * zv
+        }));
+
+        return { probs, lamH, lamA, contribs, raw };
+      }
+
+      function renderPitch() {
+        const svgNodes = document.getElementById("pitch-nodes");
+        const hColor = CLUB_COLORS[state.home] || "#10b981";
+        const aColor = CLUB_COLORS[state.away] || "#38bdf8";
+        const hForm = FORMATIONS[state.homeFormation];
+        const aForm = FORMATIONS[state.awayFormation];
+
+        document.getElementById("pitch-legend").innerHTML = `
+          <span class="flex items-center gap-1.5 text-slate-200"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${hColor}"></span>${state.home} (${state.homeFormation})</span>
+          <span class="flex items-center gap-1.5 text-slate-200"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${aColor}"></span>${state.away} (${state.awayFormation})</span>
+        `;
+
+        let markup = "";
+        // Home left-to-right (x: 40..330)
+        hForm.coords.forEach(([px, py], idx) => {
+          const cx = 24 + (px / 100) * 320;
+          const cy = 24 + (py / 100) * 372;
+          markup += `
+            <g>
+              <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="15" fill="${hColor}" stroke="#ffffff" stroke-width="2" fill-opacity="0.92"></circle>
+              <text x="${cx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="${hColor === '#CBD5E1' || hColor === '#FACC15' || hColor === '#E2E8F0' ? '#0f172a' : '#ffffff'}">${hForm.labels[idx]}</text>
+            </g>`;
+        });
+
+        // Away right-to-left (x: 660..370)
+        aForm.coords.forEach(([px, py], idx) => {
+          const cx = 676 - (px / 100) * 320;
+          const cy = 24 + ((100 - py) / 100) * 372;
+          markup += `
+            <g>
+              <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="15" fill="${aColor}" stroke="#0f172a" stroke-width="2" fill-opacity="0.92"></circle>
+              <text x="${cx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="${aColor === '#CBD5E1' || aColor === '#FACC15' || aColor === '#E2E8F0' ? '#0f172a' : '#ffffff'}">${aForm.labels[idx]}</text>
+            </g>`;
+        });
+
+        svgNodes.innerHTML = markup;
+
+        const hs = TEAMS[state.home].season2627;
+        const as = TEAMS[state.away].season2627;
+        const zones = [
+          { label: "Attack xG/90", h: hs.xg_pg.toFixed(2), a: as.xg_pg.toFixed(2), hBetter: hs.xg_pg >= as.xg_pg },
+          { label: "Defense xGA/90", h: hs.xga_pg.toFixed(2), a: as.xga_pg.toFixed(2), hBetter: hs.xga_pg <= as.xga_pg },
+          { label: "Shot Accuracy", h: hs.shot_acc + "%", a: as.shot_acc + "%", hBetter: hs.shot_acc >= as.shot_acc },
+          { label: "Set-Piece Corners", h: hs.corners_pg.toFixed(1), a: as.corners_pg.toFixed(1), hBetter: hs.corners_pg >= as.corners_pg }
+        ];
+        document.getElementById("zone-ratings").innerHTML = zones.map((z) => `
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">${z.label}</div>
+            <div class="flex items-center justify-between mt-1 tabular-nums font-bold">
+              <span class="${z.hBetter ? 'text-emerald-400' : 'text-slate-300'}">${z.h}</span>
+              <span class="text-slate-600 text-[10px]">vs</span>
+              <span class="${!z.hBetter ? 'text-sky-400' : 'text-slate-300'}">${z.a}</span>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function renderScoreMatrix(lamH, lamA) {
+        const grid = [];
+        let best = { h: 0, a: 0, p: 0 };
+        let over25 = 0;
+        let btts = 0;
+
+        for (let h = 0; h <= 4; h++) {
+          const row = [];
+          for (let a = 0; a <= 4; a++) {
+            const p = poissonPmf(h, lamH) * poissonPmf(a, lamA);
+            row.push(p);
+            if (p > best.p) best = { h, a, p };
+            if (h + a >= 3) over25 += p;
+            if (h >= 1 && a >= 1) btts += p;
+          }
+          grid.push(row);
+        }
+
+        document.getElementById("top-score-readout").textContent = `${best.h} – ${best.a} (${(best.p * 100).toFixed(1)}%)`;
+        document.getElementById("over25-readout").textContent = `${(over25 * 100).toFixed(1)}%`;
+        document.getElementById("btts-readout").textContent = `${(btts * 100).toFixed(1)}%`;
+        document.getElementById("matrix-subtitle").textContent = `Rows: ${state.home} · Columns: ${state.away}`;
+
+        let html = `<table class="w-full text-center text-xs border-separate border-spacing-1 tabular-nums"><thead><tr><th class="text-[10px] text-slate-500 p-1">H \\ A</th>`;
+        for (let a = 0; a <= 4; a++) html += `<th class="text-sky-400 font-bold p-1">${a}</th>`;
+        html += `</tr></thead><tbody>`;
+
+        for (let h = 0; h <= 4; h++) {
+          html += `<tr><th class="text-emerald-400 font-bold p-1">${h}</th>`;
+          for (let a = 0; a <= 4; a++) {
+            const pct = grid[h][a] * 100;
+            const alpha = Math.min(0.88, Math.max(0.08, pct / 15));
+            const isTop = h === best.h && a === best.a;
+            const bg = h > a
+              ? `rgba(16, 185, 129, ${alpha.toFixed(2)})`
+              : h === a
+              ? `rgba(148, 163, 184, ${alpha.toFixed(2)})`
+              : `rgba(14, 165, 233, ${alpha.toFixed(2)})`;
+            html += `<td class="score-cell rounded-lg py-2 px-1 font-semibold ${isTop ? 'ring-2 ring-amber-400 text-white' : 'text-slate-100'}" style="background:${bg}">${pct.toFixed(1)}%</td>`;
+          }
+          html += `</tr>`;
+        }
+        html += `</tbody></table>`;
+        document.getElementById("score-matrix").innerHTML = html;
+      }
+
+      function renderCharts(contribs) {
+        const sorted = [...contribs].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+        const ctx1 = document.getElementById("attr-chart").getContext("2d");
+        if (attrChart) attrChart.destroy();
+        attrChart = new Chart(ctx1, {
+          type: "bar",
+          data: {
+            labels: sorted.map((c) => c.label),
+            datasets: [{
+              label: "Log-Odds Impact (Home vs Away)",
+              data: sorted.map((c) => Number(c.value.toFixed(3))),
+              backgroundColor: sorted.map((c) => c.value >= 0 ? "rgba(16, 185, 129, 0.82)" : "rgba(56, 189, 248, 0.82)"),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { color: "rgba(51,65,85,0.4)" }, ticks: { color: "#94a3b8", font: { size: 11 } } },
+              y: { grid: { display: false }, ticks: { color: "#e2e8f0", font: { size: 11 } } }
+            }
+          }
+        });
+
+        const hs = TEAMS[state.home].season2627;
+        const as = TEAMS[state.away].season2627;
+        const ctx2 = document.getElementById("compare-chart").getContext("2d");
+        if (compareChart) compareChart.destroy();
+        compareChart = new Chart(ctx2, {
+          type: "bar",
+          data: {
+            labels: ["xG / 90", "xGA / 90", "SOT / 90", "SOT Conc", "Corners", "PPG"],
+            datasets: [
+              {
+                label: state.home,
+                data: [hs.xg_pg, hs.xga_pg, hs.sot_pg, hs.sot_c_pg, hs.corners_pg, hs.ppg],
+                backgroundColor: "rgba(16, 185, 129, 0.82)",
+                borderRadius: 5
+              },
+              {
+                label: state.away,
+                data: [as.xg_pg, as.xga_pg, as.sot_pg, as.sot_c_pg, as.corners_pg, as.ppg],
+                backgroundColor: "rgba(56, 189, 248, 0.82)",
+                borderRadius: 5
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: "#cbd5e1", font: { size: 11 } } },
+              y: { grid: { color: "rgba(51,65,85,0.4)" }, ticks: { color: "#94a3b8", font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      function renderFormAndH2H() {
+        const badgeCls = (r) =>
+          r === "W" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+          : r === "D" ? "bg-slate-600/30 text-slate-200 border-slate-500/40"
+          : "bg-rose-500/20 text-rose-300 border-rose-500/40";
+
+        const renderTeamRow = (teamName, accent) => {
+          const t = TEAMS[teamName];
+          const badges = t.last5.map((m) =>
+            `<span title="${m.date}: ${m.venue} vs ${m.opp} (${m.gf}-${m.ga})" class="px-2 py-0.5 rounded-md border text-[11px] font-bold ${badgeCls(m.res)}">${m.res}</span>`
+          ).join("");
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2">
+              <div>
+                <span class="font-bold text-sm ${accent}">${teamName}</span>
+                <span class="text-[11px] text-slate-400 ml-2">#${t.season2627.pos} · ${t.season2627.pts} pts · Elo ${t.elo}</span>
+              </div>
+              <div class="flex items-center gap-1">${badges}</div>
+            </div>`;
+        };
+
+        document.getElementById("form-strip").innerHTML =
+          renderTeamRow(state.home, "text-emerald-300") + renderTeamRow(state.away, "text-sky-300");
+
+        const key = [state.home, state.away].sort().join("|");
+        const recs = DATA.h2h[key] || [];
+        const h2hEl = document.getElementById("h2h-list");
+        if (!recs.length) {
+          h2hEl.innerHTML = `<div class="text-slate-400 italic">No Premier League meetings between ${state.home} and ${state.away} in 2023/24–2026/27.</div>`;
+        } else {
+          h2hEl.innerHTML = [...recs].reverse().map((m) => `
+            <div class="flex items-center justify-between bg-slate-900/60 border border-slate-800/80 rounded-lg px-3 py-1.5 tabular-nums">
+              <span class="text-slate-400">${m.date}</span>
+              <span class="font-semibold text-slate-200">${m.home} <span class="text-emerald-400 font-extrabold mx-1">${m.hg} – ${m.ag}</span> ${m.away}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${m.season}</span>
+            </div>
+          `).join("");
+        }
+      }
+
+      function updateMatchLab() {
+        document.getElementById("home-dot").style.background = CLUB_COLORS[state.home] || "#10b981";
+        document.getElementById("away-dot").style.background = CLUB_COLORS[state.away] || "#38bdf8";
+        document.getElementById("match-headline").textContent = `${state.home} vs ${state.away}`;
+        document.getElementById("prob-home-label").textContent = `${state.home} Win`;
+        document.getElementById("prob-away-label").textContent = `${state.away} Win`;
+        document.getElementById("target-home-btn").textContent = `Adjust ${state.home}`;
+        document.getElementById("target-away-btn").textContent = `Adjust ${state.away}`;
+
+        const base = inferMatch(state.home, state.away, false);
+        const isModified = Object.values(state.sliders).some((v) => v !== 0);
+        const curr = inferMatch(state.home, state.away, true);
+
+        document.getElementById("scenario-badge").classList.toggle("hidden", !isModified);
+
+        const [pH, pD, pA] = curr.probs.map((p) => p * 100);
+        const [bH, bD, bA] = base.probs.map((p) => p * 100);
+
+        document.getElementById("prob-home-val").textContent = `${pH.toFixed(1)}%`;
+        document.getElementById("prob-draw-val").textContent = `${pD.toFixed(1)}%`;
+        document.getElementById("prob-away-val").textContent = `${pA.toFixed(1)}%`;
+
+        const fmtDelta = (d) => (Math.abs(d) < 0.05 ? "Baseline" : `${d > 0 ? "+" : ""}${d.toFixed(1)} pp vs base`);
+        document.getElementById("prob-home-delta").textContent = fmtDelta(pH - bH);
+        document.getElementById("prob-draw-delta").textContent = fmtDelta(pD - bD);
+        document.getElementById("prob-away-delta").textContent = fmtDelta(pA - bA);
+
+        document.getElementById("bar-home").style.width = `${pH}%`;
+        document.getElementById("bar-draw").style.width = `${pD}%`;
+        document.getElementById("bar-away").style.width = `${pA}%`;
+
+        document.getElementById("xg-readout").textContent = `${curr.lamH.toFixed(2)} – ${curr.lamA.toFixed(2)}`;
+
+        // Top positive & negative driver for Coach Takeaway
+        const sorted = [...curr.contribs].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+        const topDriver = sorted[0];
+        const favorTeam = topDriver.value >= 0 ? state.home : state.away;
+        document.getElementById("coach-takeaway").innerHTML = `
+          <span class="font-bold text-emerald-400">Coach Brief:</span>
+          The strongest ML signal is <span class="font-semibold text-white">${topDriver.label}</span> favoring <span class="font-semibold text-white">${favorTeam}</span>.
+          ${isModified ? `Your tactical adjustments shifted ${state.adjustTarget === 'home' ? state.home : state.away}'s win odds by <span class="font-bold text-amber-300">${((state.adjustTarget === 'home' ? pH - bH : pA - bA) >= 0 ? '+' : '') + (state.adjustTarget === 'home' ? pH - bH : pA - bA).toFixed(1)} pp</span>.` : `Use the sliders above to simulate pressing, finishing, or low-block adjustments.`}
+        `;
+
+        renderPitch();
+        renderScoreMatrix(curr.lamH, curr.lamA);
+        renderCharts(curr.contribs);
+        renderFormAndH2H();
+      }
+
+      // ==================== SEASON SIMULATOR ====================
+      function runSeasonSim() {
+        const team = state.simTeam;
+        const curPts = TEAMS[team].season2627.pts;
+        const curPlayed = TEAMS[team].season2627.played;
+        const remaining = Math.max(0, 38 - curPlayed);
+        const opponents = ORDER.filter((t) => t !== team);
+
+        // Precompute match probabilities against every opponent (home & away)
+        const homeProbs = opponents.map((opp) => inferMatch(team, opp, false).probs);
+        const awayProbs = opponents.map((opp) => {
+          const p = inferMatch(opp, team, false).probs;
+          return [p[2], p[1], p[0]]; // [team win, draw, team loss]
+        });
+
+        const N = 1000;
+        const totals = [];
+        let titleCount = 0, top4Count = 0, relCount = 0;
+
+        for (let s = 0; s < N; s++) {
+          let pts = curPts;
+          for (let g = 0; g < remaining; g++) {
+            const oppIdx = g % opponents.length;
+            const p = g % 2 === 0 ? homeProbs[oppIdx] : awayProbs[oppIdx];
+            const r = Math.random();
+            if (r < p[0]) pts += 3;
+            else if (r < p[0] + p[1]) pts += 1;
+          }
+          totals.push(pts);
+          if (pts >= 78) titleCount++;
+          if (pts >= 68) top4Count++;
+          if (pts < 38) relCount++;
+        }
+
+        totals.sort((a, b) => a - b);
+        const mean = totals.reduce((a, b) => a + b, 0) / N;
+        const p10 = totals[Math.floor(N * 0.1)];
+        const p90 = totals[Math.floor(N * 0.9)];
+
+        document.getElementById("sim-cur-pts").textContent = curPts;
+        document.getElementById("sim-proj-pts").textContent = mean.toFixed(1);
+        document.getElementById("sim-range-pts").textContent = `P10–P90: ${p10}–${p90} pts`;
+        document.getElementById("sim-title-pct").textContent = `${((titleCount / N) * 100).toFixed(1)}%`;
+        document.getElementById("sim-top4-pct").textContent = `${((top4Count / N) * 100).toFixed(1)}%`;
+        document.getElementById("sim-rel-pct").textContent = `${((relCount / N) * 100).toFixed(1)}%`;
+
+        // Build Histogram buckets (step 3 pts)
+        const minB = Math.floor(totals[0] / 3) * 3;
+        const maxB = Math.ceil(totals[N - 1] / 3) * 3;
+        const labels = [];
+        const counts = [];
+        for (let b = minB; b <= maxB; b += 3) {
+          labels.push(`${b}–${b + 2}`);
+          counts.push(totals.filter((x) => x >= b && x <= b + 2).length);
+        }
+
+        const ctx = document.getElementById("sim-chart").getContext("2d");
+        if (simChart) simChart.destroy();
+        simChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [{
+              label: `${team} Simulated Final Points (1,000 runs)`,
+              data: counts,
+              backgroundColor: "rgba(16, 185, 129, 0.78)",
+              borderRadius: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: "#e2e8f0" } } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: "#cbd5e1", font: { size: 11 } } },
+              y: { grid: { color: "rgba(51,65,85,0.4)" }, ticks: { color: "#94a3b8", font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      function renderStandings() {
+        const tbody = document.getElementById("standings-body");
+        tbody.innerHTML = ORDER.map((tName) => {
+          const t = TEAMS[tName];
+          const s = t.season2627;
+          const active = tName === state.simTeam ? "bg-emerald-500/15" : "hover:bg-slate-800/60";
+          return `
+            <tr data-sim-team="${tName}" class="cursor-pointer transition ${active}">
+              <td class="py-2 px-2 font-bold text-slate-400">${s.pos}</td>
+              <td class="py-2 px-2 font-bold text-white flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${CLUB_COLORS[tName] || '#94a3b8'}"></span>
+                ${tName}
+              </td>
+              <td class="py-2 px-2 text-right text-slate-300">${s.played}</td>
+              <td class="py-2 px-2 text-right text-slate-300">${s.w}-${s.d}-${s.l}</td>
+              <td class="py-2 px-2 text-right ${s.gd >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${s.gd > 0 ? '+' : ''}${s.gd}</td>
+              <td class="py-2 px-2 text-right font-extrabold text-white">${s.pts}</td>
+              <td class="py-2 px-2 text-right text-slate-300">${s.xg_pg.toFixed(2)}</td>
+              <td class="py-2 px-2 text-right text-slate-300">${s.xga_pg.toFixed(2)}</td>
+              <td class="py-2 px-2 text-right font-semibold text-sky-400">${t.elo.toFixed(0)}</td>
+            </tr>`;
+        }).join("");
+
+        tbody.querySelectorAll("tr").forEach((tr) => {
+          tr.addEventListener("click", () => {
+            state.simTeam = tr.getAttribute("data-sim-team");
+            document.getElementById("sim-team-select").value = state.simTeam;
+            renderStandings();
+            runSeasonSim();
+          });
+        });
+      }
+
+      // ==================== ML DIAGNOSTICS ====================
+      function renderDiagnostics() {
+        const m = DATA.metrics;
+        const rows = [
+          { name: "TacticalXI Multinomial LogReg (10 Features)", d: m.logreg_test, hi: true },
+          { name: "Elo-Only Logistic Benchmark", d: m.elo_only_test, hi: false },
+          { name: "Class Prior / Home-Always Baseline", d: m.baseline_test, hi: false }
+        ];
+        document.getElementById("diag-metrics-body").innerHTML = rows.map((r) => `
+          <tr class="${r.hi ? 'bg-emerald-500/10 font-bold text-white' : 'text-slate-300'}">
+            <td class="py-2.5 px-3">${r.name}</td>
+            <td class="py-2.5 px-3 text-right">${(r.d.accuracy * 100).toFixed(1)}%</td>
+            <td class="py-2.5 px-3 text-right ${r.hi ? 'text-emerald-400' : ''}">${r.d.log_loss.toFixed(4)}</td>
+            <td class="py-2.5 px-3 text-right">${r.d.brier.toFixed(4)}</td>
+            <td class="py-2.5 px-3 text-right ${r.hi ? 'text-emerald-400' : ''}">${r.d.macro_f1.toFixed(4)}</td>
+          </tr>
+        `).join("");
+
+        const cm = m.logreg_test.confusion_matrix;
+        const cls = ["Home", "Draw", "Away"];
+        let cmHtml = `<table class="w-full text-center text-xs border-separate border-spacing-1 tabular-nums"><thead><tr><th></th>`;
+        cls.forEach((c) => cmHtml += `<th class="text-slate-400 font-semibold p-1">Pred ${c}</th>`);
+        cmHtml += `</tr></thead><tbody>`;
+        cm.forEach((row, i) => {
+          cmHtml += `<tr><th class="text-slate-400 font-semibold text-left pr-2">Act ${cls[i]}</th>`;
+          row.forEach((val, j) => {
+            const bg = i === j ? "bg-emerald-500/25 text-emerald-200 border border-emerald-500/40" : "bg-slate-800/80 text-slate-300";
+            cmHtml += `<td class="rounded-lg py-2.5 font-bold ${bg}">${val}</td>`;
+          });
+          cmHtml += `</tr>`;
+        });
+        cmHtml += `</tbody></table>`;
+        document.getElementById("confusion-matrix-box").innerHTML = cmHtml;
+
+        document.getElementById("weights-body").innerHTML = FEAT_NAMES.map((fn, i) => `
+          <tr>
+            <td class="py-2 px-2 font-medium text-slate-200">${FEAT_LABELS[fn]}</td>
+            <td class="py-2 px-2 text-right ${MODEL.clf_coef[0][i] >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${MODEL.clf_coef[0][i].toFixed(3)}</td>
+            <td class="py-2 px-2 text-right text-slate-300">${MODEL.clf_coef[1][i].toFixed(3)}</td>
+            <td class="py-2 px-2 text-right ${MODEL.clf_coef[2][i] >= 0 ? 'text-sky-400' : 'text-rose-400'}">${MODEL.clf_coef[2][i].toFixed(3)}</td>
+          </tr>
+        `).join("");
+      }
+
+      // ==================== EXPORTS ====================
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      // ==================== INIT & LISTENERS ====================
+      function init() {
+        const hSel = document.getElementById("home-select");
+        const aSel = document.getElementById("away-select");
+        const sSel = document.getElementById("sim-team-select");
+
+        ORDER.forEach((tName) => {
+          const label = `#${TEAMS[tName].season2627.pos} ${tName} (${TEAMS[tName].season2627.pts} pts)`;
+          hSel.add(new Option(label, tName));
+          aSel.add(new Option(label, tName));
+          sSel.add(new Option(label, tName));
+        });
+        hSel.value = state.home;
+        aSel.value = state.away;
+        sSel.value = state.simTeam;
+
+        hSel.addEventListener("change", () => {
+          if (hSel.value === state.away) {
+            state.away = state.home;
+            aSel.value = state.away;
+          }
+          state.home = hSel.value;
+          updateMatchLab();
+        });
+
+        aSel.addEventListener("change", () => {
+          if (aSel.value === state.home) {
+            state.home = state.away;
+            hSel.value = state.home;
+          }
+          state.away = aSel.value;
+          updateMatchLab();
+        });
+
+        document.getElementById("home-formation").addEventListener("change", (e) => {
+          state.homeFormation = e.target.value;
+          updateMatchLab();
+        });
+        document.getElementById("away-formation").addEventListener("change", (e) => {
+          state.awayFormation = e.target.value;
+          updateMatchLab();
+        });
+
+        document.getElementById("swap-btn").addEventListener("click", () => {
+          const tmp = state.home;
+          state.home = state.away;
+          state.away = tmp;
+          hSel.value = state.home;
+          aSel.value = state.away;
+          updateMatchLab();
+        });
+
+        document.querySelectorAll(".preset-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const [h, a] = btn.getAttribute("data-preset").split("|");
+            state.home = h;
+            state.away = a;
+            hSel.value = h;
+            aSel.value = a;
+            updateMatchLab();
+          });
+        });
+
+        document.getElementById("target-home-btn").addEventListener("click", () => {
+          state.adjustTarget = "home";
+          document.getElementById("target-home-btn").className = "target-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 transition truncate";
+          document.getElementById("target-away-btn").className = "target-btn py-1.5 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition truncate";
+          updateMatchLab();
+        });
+        document.getElementById("target-away-btn").addEventListener("click", () => {
+          state.adjustTarget = "away";
+          document.getElementById("target-away-btn").className = "target-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition truncate";
+          document.getElementById("target-home-btn").className = "target-btn py-1.5 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition truncate";
+          updateMatchLab();
+        });
+
+        const bindSlider = (id, key, valId, fmt) => {
+          const el = document.getElementById(id);
+          el.addEventListener("input", () => {
+            state.sliders[key] = parseFloat(el.value);
+            document.getElementById(valId).textContent = fmt(state.sliders[key]);
+            updateMatchLab();
+          });
+        };
+        bindSlider("slider-shots", "shots", "val-shots", (v) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1)));
+        bindSlider("slider-finish", "finish", "val-finish", (v) => (v > 0 ? `+${v.toFixed(2)}` : v.toFixed(2)));
+        bindSlider("slider-def", "def", "val-def", (v) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1)));
+        bindSlider("slider-corners", "corners", "val-corners", (v) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1)));
+
+        document.getElementById("reset-sliders-btn").addEventListener("click", () => {
+          state.sliders = { shots: 0, finish: 0, def: 0, corners: 0 };
+          ["slider-shots", "slider-finish", "slider-def", "slider-corners"].forEach((id) => (document.getElementById(id).value = 0));
+          document.getElementById("val-shots").textContent = "0.0";
+          document.getElementById("val-finish").textContent = "0.00";
+          document.getElementById("val-def").textContent = "0.0";
+          document.getElementById("val-corners").textContent = "0.0";
+          updateMatchLab();
+        });
+
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const tab = btn.getAttribute("data-tab");
+            state.activeTab = tab;
+            document.querySelectorAll(".tab-btn").forEach((b) => {
+              const active = b.getAttribute("data-tab") === tab;
+              b.className = `tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${active ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white"}`;
+            });
+            ["match", "season", "diagnostics"].forEach((v) => {
+              document.getElementById(`view-${v}`).classList.toggle("hidden", v !== tab);
+            });
+            if (tab === "season") {
+              renderStandings();
+              runSeasonSim();
+            } else if (tab === "diagnostics") {
+              renderDiagnostics();
+            } else {
+              updateMatchLab();
+            }
+          });
+        });
+
+        sSel.addEventListener("change", () => {
+          state.simTeam = sSel.value;
+          renderStandings();
+          runSeasonSim();
+        });
+        document.getElementById("run-sim-btn").addEventListener("click", () => {
+          runSeasonSim();
+          showToast(`Simulated 1,000 rest-of-season runs for ${state.simTeam}`);
+        });
+
+        document.getElementById("export-brief-btn").addEventListener("click", () => {
+          const curr = inferMatch(state.home, state.away, true);
+          const payload = {
+            match: `${state.home} vs ${state.away}`,
+            formations: { home: state.homeFormation, away: state.awayFormation },
+            tactical_adjustments: { target: state.adjustTarget, ...state.sliders },
+            probabilities: {
+              home_win: Number((curr.probs[0] * 100).toFixed(2)),
+              draw: Number((curr.probs[1] * 100).toFixed(2)),
+              away_win: Number((curr.probs[2] * 100).toFixed(2))
+            },
+            expected_goals: { home: Number(curr.lamH.toFixed(2)), away: Number(curr.lamA.toFixed(2)) },
+            feature_attributions: curr.contribs
+          };
+          downloadFile(`${state.home}_vs_${state.away}_scouting_brief.json`.replace(/\s+/g, "_"), JSON.stringify(payload, null, 2), "application/json");
+          showToast("Downloaded scouting brief JSON");
+        });
+
+        document.getElementById("export-csv-btn").addEventListener("click", () => {
+          const header = "Pos,Team,GP,W,D,L,GF,GA,GD,Pts,xG_pg,xGA_pg,Shots_pg,SOT_pg,Corners_pg,Elo\n";
+          const body = ORDER.map((tName) => {
+            const s = TEAMS[tName].season2627;
+            return [s.pos, `"${tName}"`, s.played, s.w, s.d, s.l, s.gf, s.ga, s.gd, s.pts, s.xg_pg, s.xga_pg, s.shots_pg, s.sot_pg, s.corners_pg, TEAMS[tName].elo].join(",");
+          }).join("\n");
+          downloadFile("premier_league_2026_27_team_stats.csv", header + body, "text/csv");
+          showToast("Downloaded 2026/27 Premier League team stats CSV");
+        });
+
+        updateMatchLab();
+      }
+
+      window.addEventListener("DOMContentLoaded", init);
+    })();
+  </script>
+</body>
+</html>

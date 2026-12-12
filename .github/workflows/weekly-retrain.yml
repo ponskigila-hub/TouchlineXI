@@ -1,0 +1,28 @@
+name: Weekly Premier League ML Retrain
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Every Monday at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Fetch latest PL CSVs, retrain ML models, and rebuild index.html
+        run: python3 ml/train_pl_model.py
+      - name: Commit updated model and app if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html ml/model_bundle.json
+          git diff --staged --quiet || (git commit -m "chore: refresh PL 2026/27 data and retrain ML model" && git push)
