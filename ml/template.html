@@ -231,7 +231,11 @@
               </button>
             </div>
 
-            <div id="pitch-overlay-controls" class="flex items-center gap-2">
+            <div id="pitch-overlay-controls" class="flex flex-wrap items-center gap-2">
+              <span class="hidden xl:inline text-[11px] text-slate-400">Drag or click 2 teammates to swap</span>
+              <button id="reset-xi-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300 transition">
+                Reset XI
+              </button>
               <select id="pitch-overlay" aria-label="Pitch view overlay" class="bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-400">
                 <option value="all">View: Full Pitch &amp; Zones</option>
                 <option value="attack">Overlay: Halfspace Overloads</option>
@@ -318,6 +322,7 @@
                   <rect x="846" y="152" width="52" height="146" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="2" />
                   <g id="pitch-zones"></g>
                   <g id="pitch-nodes"></g>
+                  <g id="pitch-drag-layer" pointer-events="none"></g>
                 </svg>
               </div>
               <div id="pitch-footer" class="px-4 py-2 bg-black/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-emerald-100/80"></div>
@@ -599,35 +604,48 @@
 
       const FORMATIONS = {
         "4-3-3": {
-          coords: [[8,50],[25,15],[22,38],[22,62],[25,85],[46,24],[42,50],[46,76],[69,18],[74,50],[69,82]],
+          coords: [[8,50],[25,14],[22,38],[22,62],[25,86],[46,23],[42,50],[46,77],[70,17],[75,50],[70,83]],
           labels: ["GK","LB","LCB","RCB","RB","LCM","CDM","RCM","LW","ST","RW"],
+          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","FWD","FWD","FWD"],
           links: [[1,5],[2,6],[3,6],[4,7],[5,8],[6,5],[6,7],[6,9],[5,9],[7,9],[7,10]],
           shotMod: 0.6, defMod: 0.1
         },
         "4-2-3-1": {
-          coords: [[8,50],[25,15],[22,38],[22,62],[25,85],[39,35],[39,65],[57,17],[58,50],[57,83],[74,50]],
+          coords: [[8,50],[25,14],[22,38],[22,62],[25,86],[39,35],[39,65],[58,17],[59,50],[58,83],[75,50]],
           labels: ["GK","LB","LCB","RCB","RB","LDM","RDM","LAM","CAM","RAM","ST"],
+          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","MID","MID","FWD"],
           links: [[1,5],[2,5],[3,6],[4,6],[5,6],[5,7],[5,8],[6,8],[6,9],[7,10],[8,10],[9,10]],
           shotMod: 0.3, defMod: -0.15
         },
         "3-4-2-1": {
-          coords: [[8,50],[22,25],[20,50],[22,75],[42,13],[40,38],[40,62],[42,87],[59,33],[59,67],[74,50]],
+          coords: [[8,50],[22,24],[20,50],[22,76],[42,13],[40,38],[40,62],[42,87],[60,33],[60,67],[75,50]],
           labels: ["GK","LCB","CB","RCB","LWB","LCM","RCM","RWB","LAM","RAM","ST"],
+          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","MID","MID","FWD"],
           links: [[1,4],[1,5],[2,5],[2,6],[3,6],[3,7],[4,8],[5,8],[6,9],[7,9],[8,10],[9,10]],
           shotMod: 0.4, defMod: -0.2
         },
         "4-4-2": {
-          coords: [[8,50],[24,15],[22,38],[22,62],[24,85],[46,15],[44,39],[44,61],[46,85],[71,35],[71,65]],
+          coords: [[8,50],[24,14],[22,38],[22,62],[24,86],[46,15],[44,39],[44,61],[46,85],[72,34],[72,66]],
           labels: ["GK","LB","LCB","RCB","RB","LM","LCM","RCM","RM","LS","RS"],
+          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","MID","FWD","FWD"],
           links: [[1,5],[2,6],[3,7],[4,8],[5,9],[6,7],[6,9],[7,10],[8,10],[9,10]],
           shotMod: 0.1, defMod: -0.25
         },
         "3-5-2": {
-          coords: [[8,50],[22,25],[20,50],[22,75],[44,13],[41,34],[37,50],[41,66],[44,87],[71,35],[71,65]],
+          coords: [[8,50],[22,24],[20,50],[22,76],[44,13],[41,34],[37,50],[41,66],[44,87],[72,34],[72,66]],
           labels: ["GK","LCB","CB","RCB","LWB","LCM","CDM","RCM","RWB","LS","RS"],
+          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","MID","FWD","FWD"],
           links: [[1,4],[2,6],[3,8],[6,5],[6,7],[4,9],[5,9],[7,10],[8,10],[9,10]],
           shotMod: 0.2, defMod: -0.3
         }
+      };
+
+      // Positional Suitability Matrix: naturalPos -> slotCategory -> effectiveness multiplier
+      const FIT_MATRIX = {
+        GK:  { GK: 1.00, DEF: 0.22, MID: 0.20, FWD: 0.18 },
+        DEF: { GK: 0.18, DEF: 1.00, MID: 0.82, FWD: 0.54 },
+        MID: { GK: 0.16, DEF: 0.78, MID: 1.00, FWD: 0.88 },
+        FWD: { GK: 0.15, DEF: 0.48, MID: 0.82, FWD: 1.00 }
       };
 
       const state = {
@@ -638,6 +656,10 @@
         away: "Man City",
         homeFormation: "4-3-3",
         awayFormation: "4-2-3-1",
+        homeLineup: [],
+        awayLineup: [],
+        selectedSlot: null, // { side: 'home'|'away', idx: number } for click-to-swap
+        drag: null,         // { side, idx, startX, startY, curX, curY, moved, hoverIdx }
         adjustTarget: "home",
         sliders: { shots: 0, finish: 0, def: 0, corners: 0 },
         simTeam: "Arsenal"
@@ -648,6 +670,77 @@
       let compareChart = null;
       let goalDistChart = null;
       let simChart = null;
+
+      function buildDefaultLineup(teamName) {
+        const sq = (TEAMS[teamName] && TEAMS[teamName].squad) ? TEAMS[teamName].squad : [];
+        return sq.map((p) => Object.assign({}, p));
+      }
+
+      function syncLineups(resetHome, resetAway) {
+        if (resetHome || !state.homeLineup.length) state.homeLineup = buildDefaultLineup(state.home);
+        if (resetAway || !state.awayLineup.length) state.awayLineup = buildDefaultLineup(state.away);
+        state.selectedSlot = null;
+      }
+
+      function evalLineupStrength(lineup, formationName) {
+        const cats = FORMATIONS[formationName].cats;
+        if (!lineup || lineup.length < 11) {
+          return { att: 70, cre: 70, def: 70, gk: 85, avgFit: 1.0, oop: [] };
+        }
+        let attSum = 0, attN = 0;
+        let creSum = 0, creN = 0;
+        let defSum = 0, defN = 0;
+        let gkScore = 85;
+        let fitSum = 0;
+        const oop = [];
+
+        lineup.forEach((p, idx) => {
+          const slotCat = cats[idx];
+          const fit = (FIT_MATRIX[p.pos] && FIT_MATRIX[p.pos][slotCat]) || 0.5;
+          fitSum += fit;
+          if (fit < 0.6) oop.push({ name: p.name, pos: p.pos, slot: FORMATIONS[formationName].labels[idx], fit });
+
+          if (slotCat === "GK") {
+            gkScore = p.gk * fit;
+          } else if (slotCat === "DEF") {
+            defSum += p.def * fit; defN++;
+            creSum += p.cre * fit * 0.25; creN += 0.25;
+          } else if (slotCat === "MID") {
+            creSum += p.cre * fit; creN++;
+            attSum += p.att * fit * 0.45; attN += 0.45;
+            defSum += p.def * fit * 0.35; defN += 0.35;
+          } else {
+            attSum += p.att * fit; attN++;
+            creSum += p.cre * fit * 0.3; creN += 0.3;
+          }
+        });
+
+        return {
+          att: attN ? attSum / attN : 70,
+          cre: creN ? creSum / creN : 70,
+          def: defN ? defSum / defN : 70,
+          gk: gkScore,
+          avgFit: fitSum / 11,
+          oop
+        };
+      }
+
+      function getXiDeltas(side) {
+        const teamName = side === "home" ? state.home : state.away;
+        const form = side === "home" ? state.homeFormation : state.awayFormation;
+        const curLineup = side === "home" ? state.homeLineup : state.awayLineup;
+        const baseLineup = buildDefaultLineup(teamName);
+        const cur = evalLineupStrength(curLineup, form);
+        const base = evalLineupStrength(baseLineup, form);
+        return {
+          cur,
+          base,
+          dAtt: (cur.att - base.att) / 100,
+          dCre: (cur.cre - base.cre) / 100,
+          dDef: (cur.def - base.def) / 100,
+          dGk:  (cur.gk  - base.gk)  / 100
+        };
+      }
 
       function showToast(msg) {
         const el = document.getElementById("toast");
@@ -678,6 +771,7 @@
         const hf = Object.assign({}, TEAMS[homeName].features);
         const af = Object.assign({}, TEAMS[awayName].features);
 
+        let hXi = null, aXi = null;
         if (withAdjustments) {
           const hForm = FORMATIONS[state.homeFormation];
           const aForm = FORMATIONS[state.awayFormation];
@@ -688,6 +782,25 @@
           af.sot_5 += aForm.shotMod * 0.35;
           af.sot_conc_5 = Math.max(1.0, af.sot_conc_5 + aForm.defMod);
 
+          // Apply Player Positional-Fit XI Deltas
+          if (homeName === state.home && awayName === state.away) {
+            hXi = getXiDeltas("home");
+            aXi = getXiDeltas("away");
+
+            const applyXi = (f, d) => {
+              const eloShift = d.dAtt * 220 + d.dCre * 140 + d.dDef * 200 + d.dGk * 360;
+              f.elo += eloShift;
+              f.gf_5 = Math.max(0.15, f.gf_5 + d.dAtt * 1.9 + d.dCre * 0.8);
+              f.sot_5 = Math.max(0.8, f.sot_5 + d.dAtt * 4.5 + d.dCre * 2.5);
+              f.shots_5 = Math.max(2.5, f.shots_5 + d.dAtt * 7.0 + d.dCre * 4.0);
+              f.ga_5 = Math.max(0.2, f.ga_5 - d.dDef * 1.8 - d.dGk * 2.6);
+              f.sot_conc_5 = Math.max(1.0, f.sot_conc_5 - d.dDef * 4.5 - d.dGk * 4.2);
+            };
+            applyXi(hf, hXi);
+            applyXi(af, aXi);
+          }
+
+          // Coach What-If sliders
           const tgt = state.adjustTarget === "home" ? hf : af;
           tgt.shots_5 = Math.max(3, tgt.shots_5 + state.sliders.shots);
           tgt.sot_5 = Math.max(1, tgt.sot_5 + state.sliders.shots * 0.36);
@@ -697,29 +810,32 @@
           tgt.corners_5 = Math.max(1.0, tgt.corners_5 + state.sliders.corners);
         }
 
-        return [
-          hf.elo - af.elo,
-          hf.ppg_5 - af.ppg_5,
-          hf.gf_5 - af.gf_5,
-          af.ga_5 - hf.ga_5,
-          hf.sot_5 - af.sot_5,
-          af.sot_conc_5 - hf.sot_conc_5,
-          hf.shots_5 - af.shots_5,
-          hf.corners_5 - af.corners_5,
-          hf.fouls_5 - af.fouls_5,
-          hf.home_ppg - af.away_ppg
-        ];
+        return {
+          vec: [
+            hf.elo - af.elo,
+            hf.ppg_5 - af.ppg_5,
+            hf.gf_5 - af.gf_5,
+            af.ga_5 - hf.ga_5,
+            hf.sot_5 - af.sot_5,
+            af.sot_conc_5 - hf.sot_conc_5,
+            hf.shots_5 - af.shots_5,
+            hf.corners_5 - af.corners_5,
+            hf.fouls_5 - af.fouls_5,
+            hf.home_ppg - af.away_ppg
+          ],
+          hXi,
+          aXi
+        };
       }
 
       function inferMatch(homeName, awayName, withAdjustments) {
-        const raw = buildFeatureVector(homeName, awayName, withAdjustments);
+        const { vec: raw, hXi, aXi } = buildFeatureVector(homeName, awayName, withAdjustments);
         const z = raw.map((v, i) => (v - MODEL.scaler_mean[i]) / MODEL.scaler_scale[i]);
         const logits = [0, 1, 2].map((c) => {
           let sum = MODEL.clf_intercept[c];
           for (let i = 0; i < z.length; i++) sum += MODEL.clf_coef[c][i] * z[i];
           return sum;
         });
-        const probs = softmax3(logits);
 
         let etaH = MODEL.pois_home_intercept;
         let etaA = MODEL.pois_away_intercept;
@@ -727,8 +843,25 @@
           etaH += MODEL.pois_home_coef[i] * z[i];
           etaA += MODEL.pois_away_coef[i] * z[i];
         }
-        const lamH = Math.max(0.35, Math.min(4.2, Math.exp(etaH)));
-        const lamA = Math.max(0.30, Math.min(3.8, Math.exp(etaA)));
+        let lamH = Math.exp(etaH);
+        let lamA = Math.exp(etaA);
+
+        // Explicit Goalkeeper & Attack Positional-Fit Physics on Poisson xG + Logits
+        if (withAdjustments && hXi && aXi) {
+          const hGkDrop = Math.max(0, -hXi.dGk);
+          const aGkDrop = Math.max(0, -aXi.dGk);
+          lamH = lamH * Math.max(0.35, 1 + 0.9 * hXi.dAtt + 0.35 * hXi.dCre) * (1 + 1.45 * aGkDrop);
+          lamA = lamA * Math.max(0.35, 1 + 0.9 * aXi.dAtt + 0.35 * aXi.dCre) * (1 + 1.45 * hGkDrop);
+
+          // Severe GK / positional mismatch shifts outcome logits directly
+          const netCrisis = (aGkDrop - hGkDrop) * 2.1 + (hXi.dAtt - aXi.dAtt) * 1.1;
+          logits[0] += netCrisis;
+          logits[2] -= netCrisis;
+        }
+
+        const probs = softmax3(logits);
+        lamH = Math.max(0.25, Math.min(4.8, lamH));
+        lamA = Math.max(0.25, Math.min(4.8, lamA));
 
         const contribs = z.map((zv, i) => ({
           key: FEAT_NAMES[i],
@@ -736,7 +869,69 @@
           value: (MODEL.clf_coef[0][i] - MODEL.clf_coef[2][i]) * zv
         }));
 
-        return { probs, lamH, lamA, contribs };
+        return { probs, lamH, lamA, contribs, hXi, aXi };
+      }
+
+      function getSvgPoint(evt) {
+        const svg = document.getElementById("tactical-pitch");
+        const rect = svg.getBoundingClientRect();
+        return {
+          x: ((evt.clientX - rect.left) / rect.width) * 920,
+          y: ((evt.clientY - rect.top) / rect.height) * 450
+        };
+      }
+
+      function getSlotCoords(side) {
+        const form = FORMATIONS[side === "home" ? state.homeFormation : state.awayFormation];
+        return form.coords.map(([px, py]) =>
+          side === "home"
+            ? [34 + (px / 100) * 422, 26 + (py / 100) * 398]
+            : [886 - (px / 100) * 422, 26 + ((100 - py) / 100) * 398]
+        );
+      }
+
+      function swapTeammates(side, i, j) {
+        if (i === j) return;
+        const arr = side === "home" ? state.homeLineup : state.awayLineup;
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+        const teamName = side === "home" ? state.home : state.away;
+        const form = FORMATIONS[side === "home" ? state.homeFormation : state.awayFormation];
+        showToast(`Swapped ${arr[i].name} (${form.labels[i]}) ↔ ${arr[j].name} (${form.labels[j]}) for ${teamName}`);
+        document.getElementById("reset-xi-btn").addEventListener("click", () => {
+          syncLineups(true, true);
+          updateMatchLab();
+          showToast("Reset both starting XIs to natural positions");
+        });
+        syncLineups(true, true);
+        bindPitchDragEvents();
+        updateMatchLab();
+      }
+
+      function renderDragGhost() {
+        const layer = document.getElementById("pitch-drag-layer");
+        if (!state.drag || !state.drag.moved) {
+          layer.innerHTML = "";
+          return;
+        }
+        const { side, idx, curX, curY, hoverIdx } = state.drag;
+        const arr = side === "home" ? state.homeLineup : state.awayLineup;
+        const p = arr[idx];
+        const color = CLUB_COLORS[side === "home" ? state.home : state.away] || "#10b981";
+        const coords = getSlotCoords(side);
+        let markup = "";
+        if (hoverIdx !== null && hoverIdx !== idx) {
+          const [hx, hy] = coords[hoverIdx];
+          markup += `<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="25" fill="rgba(16,185,129,0.22)" stroke="#34d399" stroke-width="2.5" stroke-dasharray="4 3"></circle>`;
+        }
+        markup += `
+          <g opacity="0.92">
+            <circle cx="${curX.toFixed(1)}" cy="${curY.toFixed(1)}" r="20" fill="${color}" stroke="#fbbf24" stroke-width="3"></circle>
+            <text x="${curX.toFixed(1)}" y="${(curY + 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff">${p ? p.pos : ''}</text>
+            <text x="${curX.toFixed(1)}" y="${(curY + 32).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#fef08a">${p ? p.name : ''}</text>
+          </g>`;
+        layer.innerHTML = markup;
       }
 
       function renderPitch() {
@@ -746,55 +941,131 @@
         const aColor = CLUB_COLORS[state.away] || "#38bdf8";
         const hForm = FORMATIONS[state.homeFormation];
         const aForm = FORMATIONS[state.awayFormation];
-
-        const hPts = hForm.coords.map(([px, py]) => [34 + (px / 100) * 422, 26 + (py / 100) * 398]);
-        const aPts = aForm.coords.map(([px, py]) => [886 - (px / 100) * 422, 26 + ((100 - py) / 100) * 398]);
+        const hPts = getSlotCoords("home");
+        const aPts = getSlotCoords("away");
 
         let zMarkup = "";
         if (state.overlay === "attack" || state.overlay === "all") {
           zMarkup += `
             <ellipse cx="620" cy="110" rx="115" ry="52" fill="rgba(16,185,129,0.14)" stroke="rgba(167,243,208,0.28)" stroke-width="1.2" />
-            <ellipse cx="620" cy="110" rx="72" ry="30" fill="none" stroke="rgba(167,243,208,0.22)" stroke-width="1" />
-            <text x="530" y="148" font-size="11" font-weight="700" fill="rgba(226,232,240,0.78)">Halfspace Overload</text>
+            <text x="535" y="148" font-size="10.5" font-weight="700" fill="rgba(226,232,240,0.75)">Halfspace Overload</text>
           `;
         }
         if (state.overlay === "defense" || state.overlay === "all") {
           zMarkup += `
             <ellipse cx="340" cy="310" rx="125" ry="56" fill="rgba(56,189,248,0.11)" stroke="rgba(186,230,253,0.24)" stroke-width="1.2" />
-            <text x="520" y="316" font-size="11" font-weight="700" fill="rgba(226,232,240,0.75)">High Rest-Defense Zone</text>
+            <text x="520" y="316" font-size="10.5" font-weight="700" fill="rgba(226,232,240,0.72)">High Rest-Defense Zone</text>
           `;
         }
-
         hForm.links.forEach(([i, j]) => {
-          zMarkup += `<line x1="${hPts[i][0].toFixed(1)}" y1="${hPts[i][1].toFixed(1)}" x2="${hPts[j][0].toFixed(1)}" y2="${hPts[j][1].toFixed(1)}" stroke="rgba(255,255,255,0.25)" stroke-width="1.6" />`;
+          zMarkup += `<line x1="${hPts[i][0].toFixed(1)}" y1="${hPts[i][1].toFixed(1)}" x2="${hPts[j][0].toFixed(1)}" y2="${hPts[j][1].toFixed(1)}" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" />`;
         });
         aForm.links.forEach(([i, j]) => {
-          zMarkup += `<line x1="${aPts[i][0].toFixed(1)}" y1="${aPts[i][1].toFixed(1)}" x2="${aPts[j][0].toFixed(1)}" y2="${aPts[j][1].toFixed(1)}" stroke="rgba(125,211,252,0.28)" stroke-width="1.6" />`;
+          zMarkup += `<line x1="${aPts[i][0].toFixed(1)}" y1="${aPts[i][1].toFixed(1)}" x2="${aPts[j][0].toFixed(1)}" y2="${aPts[j][1].toFixed(1)}" stroke="rgba(125,211,252,0.24)" stroke-width="1.5" />`;
         });
         zonesEl.innerHTML = zMarkup;
 
         const isLight = (c) => c === "#CBD5E1" || c === "#FACC15" || c === "#E2E8F0";
-        let nMarkup = "";
-        hPts.forEach(([cx, cy], idx) => {
-          nMarkup += `
-            <g>
-              <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="17.5" fill="${hColor}" stroke="#ffffff" stroke-width="2.2" fill-opacity="0.96"></circle>
-              <text x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${isLight(hColor) ? '#0f172a' : '#ffffff'}">${hForm.labels[idx]}</text>
-            </g>`;
-        });
-        aPts.forEach(([cx, cy], idx) => {
-          nMarkup += `
-            <g>
-              <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="17.5" fill="${aColor}" stroke="#ffffff" stroke-width="2.2" fill-opacity="0.96"></circle>
-              <text x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${isLight(aColor) ? '#0f172a' : '#ffffff'}">${aForm.labels[idx]}</text>
-            </g>`;
-        });
-        nodesEl.innerHTML = nMarkup;
 
-        document.getElementById("pitch-footer").innerHTML = `
-          <span>${state.home.toUpperCase()} (${state.homeFormation}) · Build-up &amp; Pressing Overlay</span>
-          <span>${state.away.toUpperCase()} (${state.awayFormation}) · Out-of-possession Shape</span>
-        `;
+        const renderSideNodes = (side, pts, form, lineup, color) => {
+          let out = "";
+          pts.forEach(([cx, cy], idx) => {
+            const p = lineup[idx] || { name: form.labels[idx], pos: form.cats[idx] };
+            const slotCat = form.cats[idx];
+            const fit = (FIT_MATRIX[p.pos] && FIT_MATRIX[p.pos][slotCat]) || 0.5;
+            const isSel = state.selectedSlot && state.selectedSlot.side === side && state.selectedSlot.idx === idx;
+            const stroke = isSel ? "#fbbf24" : fit < 0.6 ? "#f43f5e" : fit < 0.95 ? "#f59e0b" : "#ffffff";
+            const sw = isSel || fit < 0.6 ? 3 : 2;
+            const shortName = p.name.length > 11 ? p.name.slice(0, 10) + "…" : p.name;
+
+            out += `
+              <g class="player-node" data-side="${side}" data-idx="${idx}" style="cursor:grab;">
+                ${isSel ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 3"></circle>` : ''}
+                ${fit < 0.6 ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="22" fill="rgba(244,63,94,0.25)" stroke="#f43f5e" stroke-width="1.5"></circle>` : ''}
+                <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="16.5" fill="${color}" stroke="${stroke}" stroke-width="${sw}" fill-opacity="0.96"></circle>
+                <text x="${cx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${isLight(color) ? '#0f172a' : '#ffffff'}" pointer-events="none">${form.labels[idx]}</text>
+                ${fit < 0.6 ? `<circle cx="${(cx + 13).toFixed(1)}" cy="${(cy - 13).toFixed(1)}" r="7" fill="#f43f5e"></circle><text x="${(cx + 13).toFixed(1)}" y="${(cy - 9.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#ffffff" pointer-events="none">!</text>` : ''}
+                <rect x="${(cx - 34).toFixed(1)}" y="${(cy + 19).toFixed(1)}" width="68" height="14" rx="4" fill="rgba(7,12,23,0.78)" pointer-events="none"></rect>
+                <text x="${cx.toFixed(1)}" y="${(cy + 29).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${fit < 0.6 ? '#fda4af' : '#f1f5f9'}" pointer-events="none">${shortName}</text>
+              </g>`;
+          });
+          return out;
+        };
+
+        nodesEl.innerHTML =
+          renderSideNodes("home", hPts, hForm, state.homeLineup, hColor) +
+          renderSideNodes("away", aPts, aForm, state.awayLineup, aColor);
+
+        // Attach Pointer Drag + Click-to-Swap Listeners
+        nodesEl.querySelectorAll(".player-node").forEach((g) => {
+          g.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            const side = g.getAttribute("data-side");
+            const idx = parseInt(g.getAttribute("data-idx"), 10);
+            const pt = getSvgPoint(e);
+            state.drag = { side, idx, startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y, moved: false, hoverIdx: null };
+          });
+        });
+
+        const hEval = evalLineupStrength(state.homeLineup, state.homeFormation);
+        const aEval = evalLineupStrength(state.awayLineup, state.awayFormation);
+        const fmtFit = (name, form, ev) => {
+          const pct = Math.round(ev.avgFit * 100);
+          const warn = ev.oop.length ? ` · <span class="text-rose-300 font-bold">${ev.oop.map((o) => `${o.name} @ ${o.slot}`).join(", ")}</span>` : "";
+          return `<span>${name.toUpperCase()} (${form}) · Fit <span class="${pct < 90 ? 'text-amber-300' : 'text-emerald-300'} font-bold">${pct}%</span>${warn}</span>`;
+        };
+        document.getElementById("pitch-footer").innerHTML =
+          fmtFit(state.home, state.homeFormation, hEval) + fmtFit(state.away, state.awayFormation, aEval);
+      }
+
+      // Global SVG pointer move/up handlers (bound once in init)
+      function bindPitchDragEvents() {
+        const svg = document.getElementById("tactical-pitch");
+        svg.addEventListener("pointermove", (e) => {
+          if (!state.drag) return;
+          const pt = getSvgPoint(e);
+          const dist = Math.hypot(pt.x - state.drag.startX, pt.y - state.drag.startY);
+          if (dist > 8) state.drag.moved = true;
+          state.drag.curX = pt.x;
+          state.drag.curY = pt.y;
+
+          const coords = getSlotCoords(state.drag.side);
+          let bestIdx = null, bestD = 38;
+          coords.forEach(([cx, cy], i) => {
+            const d = Math.hypot(pt.x - cx, pt.y - cy);
+            if (d < bestD) { bestD = d; bestIdx = i; }
+          });
+          state.drag.hoverIdx = bestIdx;
+          renderDragGhost();
+        });
+
+        const finishDrag = () => {
+          if (!state.drag) return;
+          const d = state.drag;
+          state.drag = null;
+          document.getElementById("pitch-drag-layer").innerHTML = "";
+
+          if (d.moved) {
+            if (d.hoverIdx !== null && d.hoverIdx !== d.idx) {
+              state.selectedSlot = null;
+              swapTeammates(d.side, d.idx, d.hoverIdx);
+            }
+          } else {
+            // Click-to-swap fallback
+            if (state.selectedSlot && state.selectedSlot.side === d.side) {
+              const prev = state.selectedSlot.idx;
+              state.selectedSlot = null;
+              if (prev !== d.idx) swapTeammates(d.side, prev, d.idx);
+              else renderPitch();
+            } else {
+              state.selectedSlot = { side: d.side, idx: d.idx };
+              renderPitch();
+            }
+          }
+        };
+
+        window.addEventListener("pointerup", finishDrag);
+        window.addEventListener("pointercancel", finishDrag);
       }
 
       function renderBottomCards(curr) {
@@ -1069,7 +1340,8 @@
 
         const base = inferMatch(state.home, state.away, false);
         const curr = inferMatch(state.home, state.away, true);
-        const isMod = Object.values(state.sliders).some((v) => v !== 0);
+        const hasXiSwap = (curr.hXi && curr.hXi.cur.oop.length > 0) || (curr.aXi && curr.aXi.cur.oop.length > 0);
+        const isMod = Object.values(state.sliders).some((v) => v !== 0) || hasXiSwap;
 
         const [pH, pD, pA] = curr.probs.map((p) => p * 100);
         const [bH, , bA] = base.probs.map((p) => p * 100);
@@ -1248,6 +1520,13 @@
           document.getElementById(`subtab-${t}`).classList.toggle("hidden", t !== tab);
         });
         document.getElementById("pitch-overlay-controls").classList.toggle("hidden", tab !== "pitch");
+        document.getElementById("reset-xi-btn").addEventListener("click", () => {
+          syncLineups(true, true);
+          updateMatchLab();
+          showToast("Reset both starting XIs to natural positions");
+        });
+        syncLineups(true, true);
+        bindPitchDragEvents();
         updateMatchLab();
       }
 
@@ -1279,13 +1558,17 @@
         sSel.value = state.simTeam;
 
         hSel.addEventListener("change", () => {
-          if (hSel.value === state.away) { state.away = state.home; aSel.value = state.away; }
+          if (hSel.value === state.away) { state.away = state.home; aSel.value = state.away; syncLineups(true, true); }
+          else { state.home = hSel.value; syncLineups(true, false); }
           state.home = hSel.value;
+          syncLineups(true, false);
           updateMatchLab();
         });
         aSel.addEventListener("change", () => {
-          if (aSel.value === state.home) { state.home = state.away; hSel.value = state.home; }
+          if (aSel.value === state.home) { state.home = state.away; hSel.value = state.home; syncLineups(true, true); }
+          else { state.away = aSel.value; syncLineups(false, true); }
           state.away = aSel.value;
+          syncLineups(false, true);
           updateMatchLab();
         });
         document.getElementById("home-formation").addEventListener("change", (e) => { state.homeFormation = e.target.value; updateMatchLab(); });
@@ -1294,7 +1577,9 @@
 
         document.getElementById("swap-btn").addEventListener("click", () => {
           const tmp = state.home; state.home = state.away; state.away = tmp;
+          const tmpL = state.homeLineup; state.homeLineup = state.awayLineup; state.awayLineup = tmpL;
           hSel.value = state.home; aSel.value = state.away;
+          state.selectedSlot = null;
           updateMatchLab();
         });
 
@@ -1303,6 +1588,7 @@
             const [h, a] = btn.getAttribute("data-preset").split("|");
             state.home = h; state.away = a;
             hSel.value = h; aSel.value = a;
+            syncLineups(true, true);
             updateMatchLab();
           });
         });
@@ -1401,6 +1687,13 @@
           showToast("Downloaded 2026/27 Premier League team stats (CSV)");
         });
 
+        document.getElementById("reset-xi-btn").addEventListener("click", () => {
+          syncLineups(true, true);
+          updateMatchLab();
+          showToast("Reset both starting XIs to natural positions");
+        });
+        syncLineups(true, true);
+        bindPitchDragEvents();
         updateMatchLab();
       }
 
