@@ -340,6 +340,9 @@ def main():
     teams_2627 = sorted(test_df["HomeTeam"].unique().tolist())
     team_profiles = {}
     standings = []
+    # The starting XIs are not in the match CSVs: carry them over, otherwise every retrain would delete all players from the app.
+    old_path = os.path.join(ML_DIR, "model_bundle.json")
+    old_teams = json.load(open(old_path, encoding="utf-8"))["teams"] if os.path.exists(old_path) else {}
 
     for t in teams_2627:
         hist_all = team_hist[t]
@@ -414,6 +417,10 @@ def main():
                 for m in hist_all[-5:]
             ],
         }
+        if old_teams.get(t, {}).get("squad"):
+            team_profiles[t]["squad"] = old_teams[t]["squad"]
+        else:
+            print(f"WARNING: no squad for {t}; the pitch and the 3D match need one in model_bundle.json")
         standings.append({"team": t, "pts": pts, "gd": gf - ga, "gf": gf})
 
     standings.sort(key=lambda x: (-x["pts"], -x["gd"], -x["gf"], x["team"]))

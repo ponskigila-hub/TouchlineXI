@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TouchlineXI — Premier League Analytics Platform</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <title>TouchlineXI: Premier League analytics and 3D match simulator</title>
+  <script src="assets/vendor/tailwind-3.4.17.js"></script>
+  <script src="assets/vendor/chart-4.4.1.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body {
@@ -114,9 +114,9 @@
 
             <!-- Metadata Badges & Quick Matchups -->
             <div class="flex flex-wrap gap-1.5 pt-0.5">
-              <span class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-medium">MW 14 · 2026/27</span>
+              <span class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-medium"><span id="meta-mw"></span></span>
               <span id="elo-diff-pill" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-emerald-300 font-medium tabular-nums">Elo +34</span>
-              <span class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 font-medium">1,280 PL Matches</span>
+              <span class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 font-medium"><span id="meta-n"></span></span>
             </div>
 
             <div class="grid grid-cols-2 gap-1.5">
@@ -184,7 +184,7 @@
           Reset Simulation Baseline
         </button>
         <div class="text-center text-[11px] text-slate-500">
-          Data through Dec 6, 2026 · <span id="scenario-status" class="text-emerald-400 font-semibold">Baseline Live</span>
+          Data through <span id="meta-date"></span> · <span id="scenario-status" class="text-emerald-400 font-semibold">Baseline Live</span>
         </div>
       </div>
     </aside>
@@ -202,6 +202,8 @@
         <div class="flex flex-wrap items-center gap-2">
           <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800" role="tablist">
             <button id="nav-match" data-view="match" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition bg-emerald-500 text-slate-950">Match Lab</button>
+            <button id="nav-play" data-view="play" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">Play in 3D</button>
+            <button id="nav-draft" data-view="draft" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">Draft XI</button>
             <button id="nav-season" data-view="season" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">Season Sim</button>
             <button id="nav-diagnostics" data-view="diagnostics" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">ML Diagnostics</button>
           </div>
@@ -232,7 +234,7 @@
             </div>
 
             <div id="pitch-overlay-controls" class="flex flex-wrap items-center gap-2">
-              <span class="hidden xl:inline text-[11px] text-slate-400">Drag or click 2 teammates to swap</span>
+              <span class="hidden lg:inline text-xs text-slate-300">Click a player for his card. Drag, or click a second team-mate, to swap</span>
               <button id="reset-xi-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300 transition">
                 Reset XI
               </button>
@@ -303,6 +305,8 @@
             </div>
           </div>
 
+          <button id="play-this-btn" class="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">Play this match in 3D</button>
+
           <!-- SUB-TAB 1: PITCH & ODDS -->
           <div id="subtab-pitch" class="space-y-5">
             <!-- Hero Tactical Pitch -->
@@ -327,6 +331,8 @@
               </div>
               <div id="pitch-footer" class="px-4 py-2 bg-black/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-emerald-100/80"></div>
             </div>
+
+            <div id="player-card" class="max-w-3xl"></div>
 
             <!-- 3 Reference-Style Bottom Cards Under Pitch -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -402,7 +408,7 @@
             <div class="xl:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
               <div>
                 <h3 class="text-sm font-bold text-white">2026/27 Per-90 Tactical Profile</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Verified metrics through Matchweek 14 (Dec 6, 2026)</p>
+                <p class="text-xs text-slate-400 mt-0.5">Season averages per match</p>
               </div>
               <div class="relative h-80">
                 <canvas id="compare-chart"></canvas>
@@ -430,13 +436,37 @@
           </div>
         </section>
 
+        <!-- ==================== VIEW: PLAY IN 3D ==================== -->
+        <section id="view-play" class="hidden space-y-5">
+          <div id="play-setup" class="glass-panel rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 id="play-title" class="text-xl font-extrabold text-white"></h2>
+              <p id="play-sub" class="text-sm text-slate-300 mt-1"></p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+              <label class="space-y-1.5 text-slate-300">How do you want to play?
+                <select id="play-side" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-semibold text-white"></select></label>
+              <label class="space-y-1.5 text-slate-300">Match length
+                <select id="play-min" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-semibold text-white"><option value="4">Short, 4 minutes</option><option value="6" selected>Normal, 6 minutes</option><option value="10">Long, 10 minutes</option></select></label>
+              <label class="space-y-1.5 text-slate-300">Kick-off
+                <select id="play-time" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-semibold text-white"><option value="day">Afternoon</option><option value="night">Night</option></select></label>
+            </div>
+            <button id="play-go" class="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">Kick off</button>
+          </div>
+          <div id="play-stage"></div>
+          <div id="play-report"></div>
+        </section>
+
+        <!-- ==================== VIEW: DRAFT XI ==================== -->
+        <section id="view-draft" class="hidden"></section>
+
         <!-- ==================== VIEW 2: SEASON SIMULATOR ==================== -->
         <section id="view-season" class="hidden space-y-5">
           <div class="glass-panel rounded-2xl p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 class="text-lg font-extrabold text-white">2026/27 Rest-of-Season Monte Carlo Simulator</h2>
-                <p class="text-xs text-slate-400">Simulates remaining 24 fixtures using the trained Multinomial + Poisson ML engine</p>
+                <p class="text-xs text-slate-400">Simulates the remaining fixtures with the trained match model</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <select id="sim-team-select" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-white"></select>
@@ -511,7 +541,7 @@
           <div class="glass-panel rounded-2xl p-5 space-y-4">
             <div>
               <h2 class="text-lg font-extrabold text-white">Chronological Holdout Validation (2026/27 Season)</h2>
-              <p class="text-xs text-slate-400">Trained on 1,090 matches (2023/24–2025/26), evaluated out-of-sample on 140 matches of 2026/27</p>
+              <p class="text-xs text-slate-400"><span id="meta-train"></span></p>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs sm:text-sm border-collapse">
@@ -532,12 +562,12 @@
           <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
             <div class="xl:col-span-5 glass-panel rounded-2xl p-5 space-y-3">
               <div>
-                <h3 class="text-sm font-bold text-white">Holdout Confusion Matrix (n = 140)</h3>
+                <h3 class="text-sm font-bold text-white">Holdout Confusion Matrix</h3>
                 <p class="text-xs text-slate-400">Rows: Actual · Columns: Predicted</p>
               </div>
               <div id="confusion-matrix-box"></div>
               <p class="text-xs text-slate-400 leading-relaxed pt-1">
-                Draws represent 30.0% (42/140) of 2026/27 holdout matches, making Log-Loss (1.0404 vs 1.0895 prior) and Macro F1 (0.3458 vs 0.1977) the key calibration benchmarks.
+                <span id="meta-draws"></span>
               </p>
             </div>
 
@@ -569,6 +599,8 @@
   <script>
     window.MODEL_DATA = __MODEL_BUNDLE_JSON__;
   </script>
+  <script src="assets/players.js"></script>
+  <script src="assets/match3d.js"></script>
 
   <script>
     (function () {
@@ -602,43 +634,7 @@
         "Tottenham": "#E2E8F0"
       };
 
-      const FORMATIONS = {
-        "4-3-3": {
-          coords: [[8,50],[25,14],[22,38],[22,62],[25,86],[46,23],[42,50],[46,77],[70,17],[75,50],[70,83]],
-          labels: ["GK","LB","LCB","RCB","RB","LCM","CDM","RCM","LW","ST","RW"],
-          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","FWD","FWD","FWD"],
-          links: [[1,5],[2,6],[3,6],[4,7],[5,8],[6,5],[6,7],[6,9],[5,9],[7,9],[7,10]],
-          shotMod: 0.6, defMod: 0.1
-        },
-        "4-2-3-1": {
-          coords: [[8,50],[25,14],[22,38],[22,62],[25,86],[39,35],[39,65],[58,17],[59,50],[58,83],[75,50]],
-          labels: ["GK","LB","LCB","RCB","RB","LDM","RDM","LAM","CAM","RAM","ST"],
-          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","MID","MID","FWD"],
-          links: [[1,5],[2,5],[3,6],[4,6],[5,6],[5,7],[5,8],[6,8],[6,9],[7,10],[8,10],[9,10]],
-          shotMod: 0.3, defMod: -0.15
-        },
-        "3-4-2-1": {
-          coords: [[8,50],[22,24],[20,50],[22,76],[42,13],[40,38],[40,62],[42,87],[60,33],[60,67],[75,50]],
-          labels: ["GK","LCB","CB","RCB","LWB","LCM","RCM","RWB","LAM","RAM","ST"],
-          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","MID","MID","FWD"],
-          links: [[1,4],[1,5],[2,5],[2,6],[3,6],[3,7],[4,8],[5,8],[6,9],[7,9],[8,10],[9,10]],
-          shotMod: 0.4, defMod: -0.2
-        },
-        "4-4-2": {
-          coords: [[8,50],[24,14],[22,38],[22,62],[24,86],[46,15],[44,39],[44,61],[46,85],[72,34],[72,66]],
-          labels: ["GK","LB","LCB","RCB","RB","LM","LCM","RCM","RM","LS","RS"],
-          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","MID","FWD","FWD"],
-          links: [[1,5],[2,6],[3,7],[4,8],[5,9],[6,7],[6,9],[7,10],[8,10],[9,10]],
-          shotMod: 0.1, defMod: -0.25
-        },
-        "3-5-2": {
-          coords: [[8,50],[22,24],[20,50],[22,76],[44,13],[41,34],[37,50],[41,66],[44,87],[72,34],[72,66]],
-          labels: ["GK","LCB","CB","RCB","LWB","LCM","CDM","RCM","RWB","LS","RS"],
-          cats:   ["GK","DEF","DEF","DEF","DEF","MID","MID","MID","MID","FWD","FWD"],
-          links: [[1,4],[2,6],[3,8],[6,5],[6,7],[4,9],[5,9],[7,10],[8,10],[9,10]],
-          shotMod: 0.2, defMod: -0.3
-        }
-      };
+      const FORMATIONS = TXI.FORMATIONS; // shared with the 3D match, see match3d/src/squad.js
 
       // Positional Suitability Matrix: naturalPos -> slotCategory -> effectiveness multiplier
       const FIT_MATRIX = {
@@ -671,14 +667,16 @@
       let goalDistChart = null;
       let simChart = null;
 
-      function buildDefaultLineup(teamName) {
-        const sq = (TEAMS[teamName] && TEAMS[teamName].squad) ? TEAMS[teamName].squad : [];
-        return sq.map((p) => Object.assign({}, p));
+      // The real starting XI, each player in the slot that suits him best. p.fc carries foot, attributes and play styles.
+      function buildDefaultLineup(teamName, formation) {
+        const sq = TEAMS[teamName].squad || [], ids = TXI.db.xi[teamName] || [];
+        const by = new Map(sq.map((p, i) => [ids[i], p]));
+        return TXI.assign(ids.map((id) => TXI.db.byId.get(id)), formation).map((fc) => Object.assign({ fc }, by.get(fc.id)));
       }
 
       function syncLineups(resetHome, resetAway) {
-        if (resetHome || !state.homeLineup.length) state.homeLineup = buildDefaultLineup(state.home);
-        if (resetAway || !state.awayLineup.length) state.awayLineup = buildDefaultLineup(state.away);
+        if (resetHome || !state.homeLineup.length) state.homeLineup = buildDefaultLineup(state.home, state.homeFormation);
+        if (resetAway || !state.awayLineup.length) state.awayLineup = buildDefaultLineup(state.away, state.awayFormation);
         state.selectedSlot = null;
       }
 
@@ -729,7 +727,7 @@
         const teamName = side === "home" ? state.home : state.away;
         const form = side === "home" ? state.homeFormation : state.awayFormation;
         const curLineup = side === "home" ? state.homeLineup : state.awayLineup;
-        const baseLineup = buildDefaultLineup(teamName);
+        const baseLineup = buildDefaultLineup(teamName, form);
         const cur = evalLineupStrength(curLineup, form);
         const base = evalLineupStrength(baseLineup, form);
         return {
@@ -899,13 +897,6 @@
         const teamName = side === "home" ? state.home : state.away;
         const form = FORMATIONS[side === "home" ? state.homeFormation : state.awayFormation];
         showToast(`Swapped ${arr[i].name} (${form.labels[i]}) ↔ ${arr[j].name} (${form.labels[j]}) for ${teamName}`);
-        document.getElementById("reset-xi-btn").addEventListener("click", () => {
-          syncLineups(true, true);
-          updateMatchLab();
-          showToast("Reset both starting XIs to natural positions");
-        });
-        syncLineups(true, true);
-        bindPitchDragEvents();
         updateMatchLab();
       }
 
@@ -1060,6 +1051,8 @@
             } else {
               state.selectedSlot = { side: d.side, idx: d.idx };
               renderPitch();
+              const sel = (d.side === "home" ? state.homeLineup : state.awayLineup)[d.idx];
+              TXI.playerCard(document.getElementById("player-card"), sel.fc);
             }
           }
         };
@@ -1340,7 +1333,7 @@
 
         const base = inferMatch(state.home, state.away, false);
         const curr = inferMatch(state.home, state.away, true);
-        const hasXiSwap = (curr.hXi && curr.hXi.cur.oop.length > 0) || (curr.aXi && curr.aXi.cur.oop.length > 0);
+        const hasXiSwap = [curr.hXi, curr.aXi].some((x) => x && [x.dAtt, x.dCre, x.dDef, x.dGk].some((d) => Math.abs(d) > 1e-6));
         const isMod = Object.values(state.sliders).some((v) => v !== 0) || hasXiSwap;
 
         const [pH, pD, pA] = curr.probs.map((p) => p * 100);
@@ -1366,6 +1359,7 @@
         renderBottomCards(curr);
         renderExplainCharts(curr.contribs);
         renderFormAndH2H();
+        if (state.view === "play" && !fixture) renderPlaySetup();
       }
 
       // ==================== SEASON SIMULATOR ====================
@@ -1520,13 +1514,6 @@
           document.getElementById(`subtab-${t}`).classList.toggle("hidden", t !== tab);
         });
         document.getElementById("pitch-overlay-controls").classList.toggle("hidden", tab !== "pitch");
-        document.getElementById("reset-xi-btn").addEventListener("click", () => {
-          syncLineups(true, true);
-          updateMatchLab();
-          showToast("Reset both starting XIs to natural positions");
-        });
-        syncLineups(true, true);
-        bindPitchDragEvents();
         updateMatchLab();
       }
 
@@ -1542,10 +1529,50 @@
         URL.revokeObjectURL(url);
       }
 
+      // ==================== PLAY IN 3D ====================
+      let fixture = null; // set when the match comes from a drafted season instead of the sidebar
+
+      function currentFixture() {
+        if (fixture) {
+          const f = fixture, opp = TXI.db.lineup(f.opp, "4-3-3"), me = ["Your XI", f.xi, f.formation], them = [f.opp, opp, "4-3-3"], p = f.home ? [me, them] : [them, me];
+          return { clubs: p.map((x) => x[0]), lineups: p.map((x) => x[1]), formations: p.map((x) => x[2]), lam: f.lam };
+        }
+        const m = inferMatch(state.home, state.away, true), sl = state.sliders, k = state.adjustTarget === "home" ? 0 : 1;
+        const half = (v, span) => 0.5 + v / span / 2; // slider position -> 0..1 team style
+        const styles = [{}, {}];
+        styles[k] = { press: half(sl.shots, 4), tempo: half(sl.shots, 4), direct: half(sl.finish, 1), line: half(sl.def, 2), width: half(sl.corners, 3) };
+        return { clubs: [state.home, state.away], lineups: [state.homeLineup, state.awayLineup].map((l) => l.map((p) => p.fc)), formations: [state.homeFormation, state.awayFormation], lam: [m.lamH, m.lamA], probs: m.probs, styles };
+      }
+
+      function renderPlaySetup() {
+        const f = currentFixture(), el = (id) => document.getElementById(id), pc = (x) => Math.round(x * 100) + "%";
+        el("play-title").textContent = `${f.clubs[0]} v ${f.clubs[1]}`;
+        el("play-sub").textContent = f.probs
+          ? `The model gives ${f.clubs[0]} ${pc(f.probs[0])}, a draw ${pc(f.probs[1])} and ${f.clubs[1]} ${pc(f.probs[2])}. Change clubs, formations and tactics in the menu on the left.`
+          : `Expected goals from the squad ratings: ${f.lam[0].toFixed(1)} v ${f.lam[1].toFixed(1)}.`;
+        const cur = el("play-side").value; el("play-side").innerHTML = "";
+        [["", "Watch the simulation"], ["0", `Control ${f.clubs[0]}`], ["1", `Control ${f.clubs[1]}`]].forEach(([v, t]) => el("play-side").add(new Option(t, v)));
+        el("play-side").value = cur;
+      }
+
+      function kickOff() {
+        const el = (id) => document.getElementById(id), side = el("play-side").value;
+        el("play-setup").classList.add("hidden");
+        TXI.play(el("play-stage"), el("play-report"), { ...currentFixture(), side: side === "" ? null : +side, minutes: +el("play-min").value, time: el("play-time").value }, () => el("play-setup").classList.remove("hidden"));
+        el("play-stage").scrollIntoView({ block: "start" });
+      }
+
       function init() {
         const hSel = document.getElementById("home-select");
         const aSel = document.getElementById("away-select");
         const sSel = document.getElementById("sim-team-select");
+
+        const M = DATA.meta, T = DATA.metrics, cm = T.logreg_test.confusion_matrix, put = (id, t) => (document.getElementById(id).textContent = t);
+        put("meta-mw", `Matchweek ${Math.max(...ORDER.map((t) => TEAMS[t].season2627.played))}, 2026/27`); put("meta-n", `${M.total_matches.toLocaleString("en")} matches`);
+        put("meta-date", new Date(M.latest_match_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }));
+        put("meta-train", `Trained on ${M.train_matches.toLocaleString("en")} matches (2023/24 to 2025/26), then tested on ${M.test_matches} matches of 2026/27 it had never seen`);
+        const draws = cm[1].reduce((a, b) => a + b, 0);
+        put("meta-draws", `${draws} of ${M.test_matches} test matches were draws (${((100 * draws) / M.test_matches).toFixed(0)}%), which no model calls well. Log-loss (${T.logreg_test.log_loss.toFixed(4)} against ${T.baseline_test.log_loss.toFixed(4)} for the baseline) is the fairer score: it checks the percentages, not only the pick.`);
 
         ORDER.forEach((tName) => {
           const label = `#${TEAMS[tName].season2627.pos} ${tName} (${TEAMS[tName].season2627.pts} pts)`;
@@ -1571,13 +1598,15 @@
           syncLineups(false, true);
           updateMatchLab();
         });
-        document.getElementById("home-formation").addEventListener("change", (e) => { state.homeFormation = e.target.value; updateMatchLab(); });
-        document.getElementById("away-formation").addEventListener("change", (e) => { state.awayFormation = e.target.value; updateMatchLab(); });
+        document.getElementById("home-formation").addEventListener("change", (e) => { state.homeFormation = e.target.value; syncLineups(true, false); updateMatchLab(); });
+        document.getElementById("away-formation").addEventListener("change", (e) => { state.awayFormation = e.target.value; syncLineups(false, true); updateMatchLab(); });
         document.getElementById("pitch-overlay").addEventListener("change", (e) => { state.overlay = e.target.value; renderPitch(); });
 
         document.getElementById("swap-btn").addEventListener("click", () => {
           const tmp = state.home; state.home = state.away; state.away = tmp;
           const tmpL = state.homeLineup; state.homeLineup = state.awayLineup; state.awayLineup = tmpL;
+          const tmpF = state.homeFormation; state.homeFormation = state.awayFormation; state.awayFormation = tmpF;
+          document.getElementById("home-formation").value = state.homeFormation; document.getElementById("away-formation").value = state.awayFormation;
           hSel.value = state.home; aSel.value = state.away;
           state.selectedSlot = null;
           updateMatchLab();
@@ -1643,11 +1672,14 @@
               const active = b.getAttribute("data-view") === v;
               b.className = `top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition ${active ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white"}`;
             });
-            ["match", "season", "diagnostics"].forEach((id) => {
+            TXI.leave(); document.getElementById("play-stage").innerHTML = "";
+            ["match", "play", "draft", "season", "diagnostics"].forEach((id) => {
               document.getElementById(`view-${id}`).classList.toggle("hidden", id !== v);
             });
             if (v === "season") { renderStandings(); runSeasonSim(); }
             else if (v === "diagnostics") { renderDiagnostics(); }
+            else if (v === "play") { fixture = null; renderPlaySetup(); }
+            else if (v === "draft") { if (!document.getElementById("view-draft").childElementCount) TXI.mountDraft(document.getElementById("view-draft"), TXI.db, (f) => { document.getElementById("nav-play").click(); fixture = f; renderPlaySetup(); }); }
             else { updateMatchLab(); }
           });
         });
@@ -1657,6 +1689,9 @@
           runSeasonSim();
           showToast(`Simulated 1,000 rest-of-season runs for ${state.simTeam}`);
         });
+
+        document.getElementById("play-go").addEventListener("click", kickOff);
+        document.getElementById("play-this-btn").addEventListener("click", () => document.getElementById("nav-play").click());
 
         document.getElementById("export-brief-btn").addEventListener("click", () => {
           const curr = inferMatch(state.home, state.away, true);

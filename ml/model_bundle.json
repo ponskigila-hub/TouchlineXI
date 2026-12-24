@@ -7,10 +7,10 @@
       "2025/26",
       "2026/27"
     ],
-    "total_matches": 1280,
+    "total_matches": 1300,
     "train_matches": 1090,
-    "test_matches": 140,
-    "latest_match_date": "2026-12-06",
+    "test_matches": 160,
+    "latest_match_date": "2026-12-21",
     "feature_names": [
       "elo_diff",
       "ppg_5_diff",
@@ -38,69 +38,69 @@
   },
   "metrics": {
     "logreg_test": {
-      "accuracy": 0.4214,
-      "log_loss": 1.0404,
-      "brier": 0.6276,
-      "macro_f1": 0.3458,
+      "accuracy": 0.4375,
+      "log_loss": 1.0276,
+      "brier": 0.6182,
+      "macro_f1": 0.3551,
       "confusion_matrix": [
         [
-          41,
-          3,
-          15
+          49,
+          4,
+          16
         ],
         [
-          24,
+          28,
           3,
-          15
+          16
         ],
         [
-          23,
+          25,
           1,
-          15
+          18
         ]
       ]
     },
     "elo_only_test": {
-      "accuracy": 0.4429,
-      "log_loss": 1.0406,
-      "brier": 0.6272,
-      "macro_f1": 0.327,
+      "accuracy": 0.4625,
+      "log_loss": 1.0227,
+      "brier": 0.615,
+      "macro_f1": 0.3407,
       "confusion_matrix": [
         [
-          46,
+          55,
           0,
-          13
+          14
         ],
         [
-          29,
+          33,
           0,
-          13
+          14
         ],
         [
-          23,
+          25,
           0,
-          16
+          19
         ]
       ]
     },
     "baseline_test": {
-      "accuracy": 0.4214,
-      "log_loss": 1.0895,
-      "brier": 0.6594,
-      "macro_f1": 0.1977,
+      "accuracy": 0.4313,
+      "log_loss": 1.085,
+      "brier": 0.6563,
+      "macro_f1": 0.2009,
       "confusion_matrix": [
         [
-          59,
+          69,
           0,
           0
         ],
         [
-          42,
+          47,
           0,
           0
         ],
         [
-          39,
+          44,
           0,
           0
         ]
@@ -109,158 +109,138 @@
   },
   "model": {
     "scaler_mean": [
-      0.844796,
-      -0.045678,
-      -0.028035,
-      -0.030908,
-      -0.084973,
-      -0.068875,
-      -0.267439,
-      -0.07958,
-      0.11584,
-      0.32304
+      1.586392,
+      -0.045747,
+      -0.029507,
+      -0.026573,
+      -0.086493,
+      -0.067773,
+      -0.26524,
+      -0.089987,
+      0.115267,
+      0.328314
     ],
     "scaler_scale": [
-      118.555485,
-      0.986864,
-      0.897174,
-      0.866423,
-      1.787914,
-      1.88182,
-      4.297709,
-      2.174473,
-      2.593903,
-      0.843585
+      118.421665,
+      0.982718,
+      0.893251,
+      0.86609,
+      1.780956,
+      1.88401,
+      4.297987,
+      2.172092,
+      2.592504,
+      0.841792
     ],
     "clf_coef": [
       [
-        0.341618,
-        -0.098644,
-        -0.008342,
-        -0.037065,
-        0.038596,
-        0.192911,
-        0.114277,
-        -0.016228,
-        -0.008606,
-        0.081478
+        0.344763,
+        -0.100761,
+        0.002878,
+        -0.035321,
+        0.034033,
+        0.191705,
+        0.112692,
+        -0.018337,
+        -0.008544,
+        0.081085
       ],
       [
-        -0.061412,
-        0.042699,
-        0.109271,
-        0.102596,
-        -0.000169,
-        -0.098833,
-        -0.091839,
-        0.005036,
-        -0.042251,
-        -0.00094
+        -0.05971,
+        0.042216,
+        0.100084,
+        0.109256,
+        -0.003894,
+        -0.099169,
+        -0.092578,
+        0.016943,
+        -0.034415,
+        0.003387
       ],
       [
-        -0.280206,
-        0.055945,
-        -0.100929,
-        -0.065531,
-        -0.038427,
-        -0.094077,
-        -0.022438,
-        0.011192,
-        0.050858,
-        -0.080537
+        -0.285052,
+        0.058545,
+        -0.102962,
+        -0.073935,
+        -0.030139,
+        -0.092537,
+        -0.020114,
+        0.001393,
+        0.042959,
+        -0.084473
       ]
     ],
     "clf_intercept": [
-      0.27195,
-      -0.185327,
-      -0.086623
+      0.275443,
+      -0.183016,
+      -0.092427
     ],
     "pois_home_coef": [
-      0.148649,
-      -0.06373,
-      0.005949,
-      -0.027698,
-      0.049557,
-      0.103096,
-      -0.004823,
-      0.024984,
-      -0.03878,
-      0.043141
+      0.153988,
+      -0.0663,
+      0.009709,
+      -0.023289,
+      0.044214,
+      0.102596,
+      -0.006269,
+      0.022837,
+      -0.036241,
+      0.045969
     ],
-    "pois_home_intercept": 0.44347,
+    "pois_home_intercept": 0.444295,
     "pois_away_coef": [
-      -0.136688,
-      0.039728,
-      -0.070079,
-      0.001953,
-      0.023392,
-      -0.093227,
-      -0.073388,
-      0.022377,
-      -0.034525,
-      -0.051613
+      -0.133571,
+      0.033606,
+      -0.070437,
+      0.004958,
+      0.025048,
+      -0.09078,
+      -0.075863,
+      0.012804,
+      -0.034704,
+      -0.047236
     ],
-    "pois_away_intercept": 0.262985
+    "pois_away_intercept": 0.26643
   },
   "teams": {
     "Arsenal": {
       "name": "Arsenal",
-      "elo": 1707.7,
+      "elo": 1719.6,
       "season2627": {
-        "played": 14,
-        "w": 9,
+        "played": 16,
+        "w": 11,
         "d": 4,
         "l": 1,
-        "gf": 21,
-        "ga": 11,
-        "gd": 10,
-        "pts": 31,
-        "ppg": 2.21,
-        "xg_pg": 1.67,
-        "xga_pg": 0.95,
-        "shots_pg": 13.64,
-        "sot_pg": 4.79,
-        "sot_c_pg": 3.0,
-        "shot_acc": 35.1,
-        "corners_pg": 5.07,
-        "fouls_pg": 10.43,
-        "yellows_pg": 1.86,
+        "gf": 28,
+        "ga": 14,
+        "gd": 14,
+        "pts": 37,
+        "ppg": 2.31,
+        "xg_pg": 1.77,
+        "xga_pg": 1.12,
+        "shots_pg": 13.44,
+        "sot_pg": 5.06,
+        "sot_c_pg": 3.19,
+        "shot_acc": 37.7,
+        "corners_pg": 5.0,
+        "fouls_pg": 10.19,
+        "yellows_pg": 1.75,
         "pos": 1
       },
       "features": {
-        "elo": 1707.75,
-        "ppg_5": 1.4,
-        "gf_5": 1.4,
-        "ga_5": 1.2,
+        "elo": 1719.64,
+        "ppg_5": 1.8,
+        "gf_5": 2.2,
+        "ga_5": 1.4,
         "sot_5": 5.8,
-        "sot_conc_5": 3.6,
-        "shots_5": 14.8,
-        "corners_5": 4.4,
-        "fouls_5": 10.8,
+        "sot_conc_5": 4.4,
+        "shots_5": 12.8,
+        "corners_5": 4.2,
+        "fouls_5": 11.6,
         "home_ppg": 2.75,
         "away_ppg": 1.875
       },
       "last5": [
-        {
-          "date": "2026-11-07",
-          "opp": "Hull",
-          "venue": "H",
-          "gf": 1,
-          "ga": 0,
-          "res": "W",
-          "xg": 1.26,
-          "xga": 0.36
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Newcastle",
-          "venue": "A",
-          "gf": 2,
-          "ga": 2,
-          "res": "D",
-          "xg": 1.49,
-          "xga": 1.71
-        },
         {
           "date": "2026-11-29",
           "opp": "Man City",
@@ -290,6 +270,26 @@
           "res": "D",
           "xg": 0.92,
           "xga": 1.51
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Bournemouth",
+          "venue": "H",
+          "gf": 4,
+          "ga": 1,
+          "res": "W",
+          "xg": 3.71,
+          "xga": 1.72
+        },
+        {
+          "date": "2026-12-20",
+          "opp": "Man United",
+          "venue": "H",
+          "gf": 3,
+          "ga": 2,
+          "res": "W",
+          "xg": 1.19,
+          "xga": 2.84
         }
       ],
       "squad": [
@@ -429,62 +429,42 @@
     },
     "Aston Villa": {
       "name": "Aston Villa",
-      "elo": 1553.4,
+      "elo": 1589.2,
       "season2627": {
-        "played": 14,
-        "w": 4,
+        "played": 16,
+        "w": 6,
         "d": 7,
         "l": 3,
-        "gf": 21,
+        "gf": 29,
         "ga": 23,
-        "gd": -2,
-        "pts": 19,
-        "ppg": 1.36,
-        "xg_pg": 1.47,
-        "xga_pg": 1.61,
-        "shots_pg": 13.93,
-        "sot_pg": 4.21,
-        "sot_c_pg": 4.64,
-        "shot_acc": 30.3,
-        "corners_pg": 4.93,
-        "fouls_pg": 11.14,
-        "yellows_pg": 2.21,
-        "pos": 11
+        "gd": 6,
+        "pts": 25,
+        "ppg": 1.56,
+        "xg_pg": 1.59,
+        "xga_pg": 1.53,
+        "shots_pg": 13.75,
+        "sot_pg": 4.38,
+        "sot_c_pg": 4.38,
+        "shot_acc": 31.8,
+        "corners_pg": 4.69,
+        "fouls_pg": 11.88,
+        "yellows_pg": 2.38,
+        "pos": 7
       },
       "features": {
-        "elo": 1553.35,
-        "ppg_5": 1.4,
-        "gf_5": 2.2,
-        "ga_5": 2.0,
-        "sot_5": 6.4,
-        "sot_conc_5": 4.4,
-        "shots_5": 17.6,
-        "corners_5": 7.2,
-        "fouls_5": 10.6,
+        "elo": 1589.22,
+        "ppg_5": 2.2,
+        "gf_5": 3.0,
+        "ga_5": 1.2,
+        "sot_5": 6.0,
+        "sot_conc_5": 3.4,
+        "shots_5": 16.4,
+        "corners_5": 6.8,
+        "fouls_5": 12.6,
         "home_ppg": 1.25,
-        "away_ppg": 1.625
+        "away_ppg": 1.875
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Man United",
-          "venue": "A",
-          "gf": 4,
-          "ga": 4,
-          "res": "D",
-          "xg": 2.88,
-          "xga": 3.55
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Sunderland",
-          "venue": "H",
-          "gf": 0,
-          "ga": 0,
-          "res": "D",
-          "xg": 1.03,
-          "xga": 0.25
-        },
         {
           "date": "2026-11-28",
           "opp": "Ipswich",
@@ -514,6 +494,26 @@
           "res": "D",
           "xg": 1.96,
           "xga": 0.62
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Coventry",
+          "venue": "A",
+          "gf": 6,
+          "ga": 0,
+          "res": "W",
+          "xg": 3.3,
+          "xga": 0.87
+        },
+        {
+          "date": "2026-12-21",
+          "opp": "Chelsea",
+          "venue": "A",
+          "gf": 2,
+          "ga": 0,
+          "res": "W",
+          "xg": 1.56,
+          "xga": 1.12
         }
       ],
       "squad": [
@@ -653,62 +653,42 @@
     },
     "Bournemouth": {
       "name": "Bournemouth",
-      "elo": 1578.1,
+      "elo": 1564.4,
       "season2627": {
-        "played": 14,
+        "played": 16,
         "w": 6,
-        "d": 4,
-        "l": 4,
-        "gf": 20,
-        "ga": 17,
-        "gd": 3,
-        "pts": 22,
-        "ppg": 1.57,
-        "xg_pg": 1.83,
-        "xga_pg": 1.21,
-        "shots_pg": 14.93,
-        "sot_pg": 5.29,
-        "sot_c_pg": 3.21,
-        "shot_acc": 35.4,
-        "corners_pg": 5.0,
-        "fouls_pg": 13.5,
-        "yellows_pg": 2.5,
-        "pos": 8
+        "d": 5,
+        "l": 5,
+        "gf": 22,
+        "ga": 22,
+        "gd": 0,
+        "pts": 23,
+        "ppg": 1.44,
+        "xg_pg": 1.82,
+        "xga_pg": 1.37,
+        "shots_pg": 15.56,
+        "sot_pg": 5.31,
+        "sot_c_pg": 3.5,
+        "shot_acc": 34.1,
+        "corners_pg": 5.62,
+        "fouls_pg": 13.06,
+        "yellows_pg": 2.31,
+        "pos": 11
       },
       "features": {
-        "elo": 1578.07,
-        "ppg_5": 2.0,
-        "gf_5": 1.2,
-        "ga_5": 0.8,
+        "elo": 1564.4,
+        "ppg_5": 1.0,
+        "gf_5": 0.8,
+        "ga_5": 1.6,
         "sot_5": 5.8,
-        "sot_conc_5": 2.6,
-        "shots_5": 16.4,
-        "corners_5": 5.8,
-        "fouls_5": 13.8,
+        "sot_conc_5": 4.2,
+        "shots_5": 17.6,
+        "corners_5": 7.2,
+        "fouls_5": 11.2,
         "home_ppg": 1.5,
-        "away_ppg": 1.75
+        "away_ppg": 1.375
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Ipswich",
-          "venue": "A",
-          "gf": 2,
-          "ga": 1,
-          "res": "W",
-          "xg": 2.23,
-          "xga": 1.26
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Nott'm Forest",
-          "venue": "H",
-          "gf": 2,
-          "ga": 0,
-          "res": "W",
-          "xg": 2.89,
-          "xga": 1.99
-        },
         {
           "date": "2026-11-29",
           "opp": "Fulham",
@@ -738,6 +718,26 @@
           "res": "L",
           "xg": 1.46,
           "xga": 0.82
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Arsenal",
+          "venue": "A",
+          "gf": 1,
+          "ga": 4,
+          "res": "L",
+          "xg": 1.72,
+          "xga": 3.71
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Coventry",
+          "venue": "H",
+          "gf": 1,
+          "ga": 1,
+          "res": "D",
+          "xg": 1.84,
+          "xga": 1.24
         }
       ],
       "squad": [
@@ -877,62 +877,42 @@
     },
     "Brentford": {
       "name": "Brentford",
-      "elo": 1584.9,
+      "elo": 1575.2,
       "season2627": {
-        "played": 14,
-        "w": 5,
+        "played": 16,
+        "w": 6,
         "d": 7,
-        "l": 2,
-        "gf": 26,
-        "ga": 13,
-        "gd": 13,
-        "pts": 22,
-        "ppg": 1.57,
+        "l": 3,
+        "gf": 29,
+        "ga": 17,
+        "gd": 12,
+        "pts": 25,
+        "ppg": 1.56,
         "xg_pg": 1.67,
-        "xga_pg": 1.62,
-        "shots_pg": 13.64,
-        "sot_pg": 3.93,
-        "sot_c_pg": 4.79,
-        "shot_acc": 28.8,
-        "corners_pg": 4.29,
-        "fouls_pg": 12.64,
-        "yellows_pg": 1.93,
+        "xga_pg": 1.64,
+        "shots_pg": 13.75,
+        "sot_pg": 3.88,
+        "sot_c_pg": 5.25,
+        "shot_acc": 28.2,
+        "corners_pg": 4.06,
+        "fouls_pg": 12.12,
+        "yellows_pg": 1.75,
         "pos": 6
       },
       "features": {
-        "elo": 1584.89,
+        "elo": 1575.17,
         "ppg_5": 1.6,
-        "gf_5": 2.0,
-        "ga_5": 0.8,
+        "gf_5": 1.8,
+        "ga_5": 1.2,
         "sot_5": 3.8,
-        "sot_conc_5": 5.8,
-        "shots_5": 13.0,
-        "corners_5": 4.8,
-        "fouls_5": 11.8,
-        "home_ppg": 1.875,
-        "away_ppg": 1.0
+        "sot_conc_5": 7.6,
+        "shots_5": 13.6,
+        "corners_5": 4.0,
+        "fouls_5": 12.2,
+        "home_ppg": 1.5,
+        "away_ppg": 1.375
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Brighton",
-          "venue": "A",
-          "gf": 0,
-          "ga": 2,
-          "res": "L",
-          "xg": 0.59,
-          "xga": 2.11
-        },
-        {
-          "date": "2026-11-23",
-          "opp": "Everton",
-          "venue": "H",
-          "gf": 4,
-          "ga": 0,
-          "res": "W",
-          "xg": 2.77,
-          "xga": 0.23
-        },
         {
           "date": "2026-11-28",
           "opp": "Man United",
@@ -962,6 +942,26 @@
           "res": "D",
           "xg": 2.22,
           "xga": 2.37
+        },
+        {
+          "date": "2026-12-12",
+          "opp": "Fulham",
+          "venue": "A",
+          "gf": 2,
+          "ga": 0,
+          "res": "W",
+          "xg": 1.78,
+          "xga": 2.02
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Newcastle",
+          "venue": "H",
+          "gf": 1,
+          "ga": 4,
+          "res": "L",
+          "xg": 1.53,
+          "xga": 1.63
         }
       ],
       "squad": [
@@ -1101,62 +1101,42 @@
     },
     "Brighton": {
       "name": "Brighton",
-      "elo": 1590.3,
+      "elo": 1602.0,
       "season2627": {
-        "played": 14,
-        "w": 7,
+        "played": 16,
+        "w": 9,
         "d": 3,
         "l": 4,
-        "gf": 26,
-        "ga": 10,
-        "gd": 16,
-        "pts": 24,
-        "ppg": 1.71,
-        "xg_pg": 1.86,
-        "xga_pg": 1.4,
-        "shots_pg": 17.21,
-        "sot_pg": 5.14,
-        "sot_c_pg": 3.29,
-        "shot_acc": 29.9,
-        "corners_pg": 4.93,
-        "fouls_pg": 13.21,
-        "yellows_pg": 2.5,
-        "pos": 4
+        "gf": 32,
+        "ga": 11,
+        "gd": 21,
+        "pts": 30,
+        "ppg": 1.88,
+        "xg_pg": 1.96,
+        "xga_pg": 1.34,
+        "shots_pg": 17.81,
+        "sot_pg": 5.44,
+        "sot_c_pg": 3.31,
+        "shot_acc": 30.5,
+        "corners_pg": 5.12,
+        "fouls_pg": 12.56,
+        "yellows_pg": 2.38,
+        "pos": 3
       },
       "features": {
-        "elo": 1590.27,
-        "ppg_5": 1.0,
-        "gf_5": 0.4,
-        "ga_5": 0.6,
-        "sot_5": 5.2,
-        "sot_conc_5": 2.6,
-        "shots_5": 18.4,
-        "corners_5": 5.0,
-        "fouls_5": 14.6,
-        "home_ppg": 2.0,
+        "elo": 1602.04,
+        "ppg_5": 1.6,
+        "gf_5": 1.2,
+        "ga_5": 0.4,
+        "sot_5": 5.4,
+        "sot_conc_5": 3.0,
+        "shots_5": 20.2,
+        "corners_5": 5.4,
+        "fouls_5": 12.2,
+        "home_ppg": 2.375,
         "away_ppg": 1.375
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Brentford",
-          "venue": "H",
-          "gf": 2,
-          "ga": 0,
-          "res": "W",
-          "xg": 2.11,
-          "xga": 0.59
-        },
-        {
-          "date": "2026-11-22",
-          "opp": "Hull",
-          "venue": "A",
-          "gf": 0,
-          "ga": 2,
-          "res": "L",
-          "xg": 2.23,
-          "xga": 1.83
-        },
         {
           "date": "2026-11-29",
           "opp": "Newcastle",
@@ -1186,6 +1166,26 @@
           "res": "D",
           "xg": 1.56,
           "xga": 1.66
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Everton",
+          "venue": "H",
+          "gf": 2,
+          "ga": 1,
+          "res": "W",
+          "xg": 2.05,
+          "xga": 0.73
+        },
+        {
+          "date": "2026-12-20",
+          "opp": "Ipswich",
+          "venue": "H",
+          "gf": 4,
+          "ga": 0,
+          "res": "W",
+          "xg": 3.25,
+          "xga": 1.11
         }
       ],
       "squad": [
@@ -1325,62 +1325,42 @@
     },
     "Chelsea": {
       "name": "Chelsea",
-      "elo": 1533.7,
+      "elo": 1522.7,
       "season2627": {
-        "played": 14,
+        "played": 16,
         "w": 7,
-        "d": 1,
-        "l": 6,
-        "gf": 27,
-        "ga": 24,
-        "gd": 3,
-        "pts": 22,
-        "ppg": 1.57,
-        "xg_pg": 1.42,
-        "xga_pg": 1.5,
-        "shots_pg": 14.71,
-        "sot_pg": 5.93,
-        "sot_c_pg": 5.07,
-        "shot_acc": 40.3,
-        "corners_pg": 5.64,
-        "fouls_pg": 9.21,
-        "yellows_pg": 2.21,
-        "pos": 7
+        "d": 2,
+        "l": 7,
+        "gf": 30,
+        "ga": 29,
+        "gd": 1,
+        "pts": 23,
+        "ppg": 1.44,
+        "xg_pg": 1.41,
+        "xga_pg": 1.6,
+        "shots_pg": 14.5,
+        "sot_pg": 5.69,
+        "sot_c_pg": 5.0,
+        "shot_acc": 39.2,
+        "corners_pg": 5.75,
+        "fouls_pg": 9.38,
+        "yellows_pg": 2.31,
+        "pos": 10
       },
       "features": {
-        "elo": 1533.7,
-        "ppg_5": 1.2,
-        "gf_5": 1.6,
+        "elo": 1522.67,
+        "ppg_5": 1.4,
+        "gf_5": 2.0,
         "ga_5": 1.8,
-        "sot_5": 6.0,
-        "sot_conc_5": 4.2,
-        "shots_5": 16.0,
-        "corners_5": 5.2,
-        "fouls_5": 8.4,
-        "home_ppg": 2.0,
+        "sot_5": 6.2,
+        "sot_conc_5": 4.0,
+        "shots_5": 16.4,
+        "corners_5": 6.8,
+        "fouls_5": 9.8,
+        "home_ppg": 1.625,
         "away_ppg": 0.875
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Sunderland",
-          "venue": "A",
-          "gf": 0,
-          "ga": 1,
-          "res": "L",
-          "xg": 0.66,
-          "xga": 2.38
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Leeds",
-          "venue": "H",
-          "gf": 1,
-          "ga": 4,
-          "res": "L",
-          "xg": 0.64,
-          "xga": 2.77
-        },
         {
           "date": "2026-11-27",
           "opp": "Nott'm Forest",
@@ -1410,6 +1390,26 @@
           "res": "W",
           "xg": 2.76,
           "xga": 0.65
+        },
+        {
+          "date": "2026-12-12",
+          "opp": "Man City",
+          "venue": "A",
+          "gf": 3,
+          "ga": 3,
+          "res": "D",
+          "xg": 1.51,
+          "xga": 3.12
+        },
+        {
+          "date": "2026-12-21",
+          "opp": "Aston Villa",
+          "venue": "H",
+          "gf": 0,
+          "ga": 2,
+          "res": "L",
+          "xg": 1.12,
+          "xga": 1.56
         }
       ],
       "squad": [
@@ -1549,62 +1549,42 @@
     },
     "Coventry": {
       "name": "Coventry",
-      "elo": 1460.1,
+      "elo": 1445.6,
       "season2627": {
-        "played": 14,
+        "played": 16,
         "w": 5,
-        "d": 0,
-        "l": 9,
-        "gf": 16,
-        "ga": 27,
-        "gd": -11,
-        "pts": 15,
-        "ppg": 1.07,
+        "d": 1,
+        "l": 10,
+        "gf": 17,
+        "ga": 34,
+        "gd": -17,
+        "pts": 16,
+        "ppg": 1.0,
         "xg_pg": 1.1,
-        "xga_pg": 1.64,
-        "shots_pg": 11.57,
-        "sot_pg": 4.07,
-        "sot_c_pg": 4.86,
-        "shot_acc": 35.2,
-        "corners_pg": 3.71,
-        "fouls_pg": 10.64,
-        "yellows_pg": 1.07,
-        "pos": 14
+        "xga_pg": 1.76,
+        "shots_pg": 11.44,
+        "sot_pg": 3.75,
+        "sot_c_pg": 5.25,
+        "shot_acc": 32.8,
+        "corners_pg": 3.69,
+        "fouls_pg": 10.44,
+        "yellows_pg": 1.12,
+        "pos": 15
       },
       "features": {
-        "elo": 1460.1,
-        "ppg_5": 1.2,
-        "gf_5": 1.4,
-        "ga_5": 2.2,
-        "sot_5": 5.6,
-        "sot_conc_5": 6.0,
-        "shots_5": 13.0,
-        "corners_5": 3.6,
+        "elo": 1445.64,
+        "ppg_5": 0.8,
+        "gf_5": 0.8,
+        "ga_5": 2.6,
+        "sot_5": 4.0,
+        "sot_conc_5": 6.8,
+        "shots_5": 12.0,
+        "corners_5": 3.8,
         "fouls_5": 9.4,
-        "home_ppg": 1.714,
-        "away_ppg": 0.429
+        "home_ppg": 1.5,
+        "away_ppg": 0.5
       },
       "last5": [
-        {
-          "date": "2026-11-06",
-          "opp": "Everton",
-          "venue": "A",
-          "gf": 1,
-          "ga": 3,
-          "res": "L",
-          "xg": 1.21,
-          "xga": 1.43
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Crystal Palace",
-          "venue": "H",
-          "gf": 3,
-          "ga": 2,
-          "res": "W",
-          "xg": 2.06,
-          "xga": 1.73
-        },
         {
           "date": "2026-11-28",
           "opp": "Leeds",
@@ -1634,6 +1614,26 @@
           "res": "L",
           "xg": 1.18,
           "xga": 2.21
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Aston Villa",
+          "venue": "H",
+          "gf": 0,
+          "ga": 6,
+          "res": "L",
+          "xg": 0.87,
+          "xga": 3.3
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Bournemouth",
+          "venue": "A",
+          "gf": 1,
+          "ga": 1,
+          "res": "D",
+          "xg": 1.24,
+          "xga": 1.84
         }
       ],
       "squad": [
@@ -1773,62 +1773,42 @@
     },
     "Crystal Palace": {
       "name": "Crystal Palace",
-      "elo": 1418.1,
+      "elo": 1431.6,
       "season2627": {
-        "played": 14,
-        "w": 2,
-        "d": 2,
+        "played": 16,
+        "w": 3,
+        "d": 3,
         "l": 10,
-        "gf": 18,
-        "ga": 35,
-        "gd": -17,
-        "pts": 8,
-        "ppg": 0.57,
+        "gf": 22,
+        "ga": 38,
+        "gd": -16,
+        "pts": 12,
+        "ppg": 0.75,
         "xg_pg": 1.32,
-        "xga_pg": 2.07,
-        "shots_pg": 10.43,
-        "sot_pg": 3.79,
+        "xga_pg": 2.06,
+        "shots_pg": 10.12,
+        "sot_pg": 3.81,
         "sot_c_pg": 6.5,
-        "shot_acc": 36.3,
-        "corners_pg": 3.21,
-        "fouls_pg": 10.64,
-        "yellows_pg": 1.93,
-        "pos": 20
+        "shot_acc": 37.7,
+        "corners_pg": 2.94,
+        "fouls_pg": 10.81,
+        "yellows_pg": 1.94,
+        "pos": 18
       },
       "features": {
-        "elo": 1418.06,
-        "ppg_5": 0.2,
-        "gf_5": 1.8,
-        "ga_5": 2.8,
-        "sot_5": 4.4,
-        "sot_conc_5": 7.4,
-        "shots_5": 11.2,
-        "corners_5": 3.2,
+        "elo": 1431.63,
+        "ppg_5": 1.0,
+        "gf_5": 2.0,
+        "ga_5": 2.2,
+        "sot_5": 3.6,
+        "sot_conc_5": 7.0,
+        "shots_5": 7.8,
+        "corners_5": 1.6,
         "fouls_5": 11.4,
-        "home_ppg": 0.5,
-        "away_ppg": 0.625
+        "home_ppg": 0.75,
+        "away_ppg": 0.75
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Liverpool",
-          "venue": "H",
-          "gf": 1,
-          "ga": 3,
-          "res": "L",
-          "xg": 2.6,
-          "xga": 2.65
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Coventry",
-          "venue": "A",
-          "gf": 2,
-          "ga": 3,
-          "res": "L",
-          "xg": 1.73,
-          "xga": 2.06
-        },
         {
           "date": "2026-11-29",
           "opp": "Hull",
@@ -1858,6 +1838,26 @@
           "res": "D",
           "xg": 0.62,
           "xga": 1.96
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Man United",
+          "venue": "H",
+          "gf": 2,
+          "ga": 1,
+          "res": "W",
+          "xg": 1.86,
+          "xga": 2.78
+        },
+        {
+          "date": "2026-12-20",
+          "opp": "Sunderland",
+          "venue": "A",
+          "gf": 2,
+          "ga": 2,
+          "res": "D",
+          "xg": 0.86,
+          "xga": 1.19
         }
       ],
       "squad": [
@@ -1997,62 +1997,42 @@
     },
     "Everton": {
       "name": "Everton",
-      "elo": 1501.9,
+      "elo": 1488.2,
       "season2627": {
-        "played": 14,
+        "played": 16,
         "w": 4,
         "d": 6,
-        "l": 4,
-        "gf": 16,
-        "ga": 19,
-        "gd": -3,
+        "l": 6,
+        "gf": 18,
+        "ga": 23,
+        "gd": -5,
         "pts": 18,
-        "ppg": 1.29,
-        "xg_pg": 1.38,
-        "xga_pg": 1.58,
-        "shots_pg": 13.71,
-        "sot_pg": 4.64,
-        "sot_c_pg": 4.29,
-        "shot_acc": 33.9,
-        "corners_pg": 5.07,
-        "fouls_pg": 8.57,
-        "yellows_pg": 1.86,
-        "pos": 13
+        "ppg": 1.12,
+        "xg_pg": 1.3,
+        "xga_pg": 1.68,
+        "shots_pg": 13.31,
+        "sot_pg": 4.44,
+        "sot_c_pg": 4.44,
+        "shot_acc": 33.3,
+        "corners_pg": 5.0,
+        "fouls_pg": 8.81,
+        "yellows_pg": 1.94,
+        "pos": 14
       },
       "features": {
-        "elo": 1501.9,
-        "ppg_5": 1.0,
-        "gf_5": 1.4,
-        "ga_5": 2.0,
-        "sot_5": 4.4,
+        "elo": 1488.18,
+        "ppg_5": 0.4,
+        "gf_5": 1.2,
+        "ga_5": 1.8,
+        "sot_5": 3.8,
         "sot_conc_5": 4.8,
-        "shots_5": 13.4,
-        "corners_5": 5.4,
-        "fouls_5": 9.2,
+        "shots_5": 13.8,
+        "corners_5": 6.2,
+        "fouls_5": 9.6,
         "home_ppg": 1.5,
-        "away_ppg": 0.75
+        "away_ppg": 0.625
       },
       "last5": [
-        {
-          "date": "2026-11-06",
-          "opp": "Coventry",
-          "venue": "H",
-          "gf": 3,
-          "ga": 1,
-          "res": "W",
-          "xg": 1.43,
-          "xga": 1.21
-        },
-        {
-          "date": "2026-11-23",
-          "opp": "Brentford",
-          "venue": "A",
-          "gf": 0,
-          "ga": 4,
-          "res": "L",
-          "xg": 0.23,
-          "xga": 2.77
-        },
         {
           "date": "2026-11-29",
           "opp": "Liverpool",
@@ -2082,6 +2062,26 @@
           "res": "D",
           "xg": 2.57,
           "xga": 1.63
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Brighton",
+          "venue": "A",
+          "gf": 1,
+          "ga": 2,
+          "res": "L",
+          "xg": 0.73,
+          "xga": 2.05
+        },
+        {
+          "date": "2026-12-20",
+          "opp": "Nott'm Forest",
+          "venue": "A",
+          "gf": 1,
+          "ga": 2,
+          "res": "L",
+          "xg": 0.81,
+          "xga": 2.67
         }
       ],
       "squad": [
@@ -2221,62 +2221,42 @@
     },
     "Fulham": {
       "name": "Fulham",
-      "elo": 1499.4,
+      "elo": 1474.5,
       "season2627": {
-        "played": 14,
+        "played": 16,
         "w": 2,
         "d": 7,
-        "l": 5,
+        "l": 7,
         "gf": 15,
-        "ga": 18,
-        "gd": -3,
+        "ga": 23,
+        "gd": -8,
         "pts": 13,
-        "ppg": 0.93,
-        "xg_pg": 1.37,
-        "xga_pg": 1.44,
-        "shots_pg": 12.64,
-        "sot_pg": 4.36,
-        "sot_c_pg": 3.93,
-        "shot_acc": 34.5,
-        "corners_pg": 5.29,
-        "fouls_pg": 10.79,
-        "yellows_pg": 2.0,
-        "pos": 16
+        "ppg": 0.81,
+        "xg_pg": 1.35,
+        "xga_pg": 1.62,
+        "shots_pg": 12.75,
+        "sot_pg": 4.38,
+        "sot_c_pg": 4.12,
+        "shot_acc": 34.3,
+        "corners_pg": 5.19,
+        "fouls_pg": 10.94,
+        "yellows_pg": 2.12,
+        "pos": 17
       },
       "features": {
-        "elo": 1499.37,
-        "ppg_5": 0.8,
-        "gf_5": 1.2,
-        "ga_5": 1.4,
+        "elo": 1474.46,
+        "ppg_5": 0.4,
+        "gf_5": 0.8,
+        "ga_5": 2.0,
         "sot_5": 4.0,
-        "sot_conc_5": 4.2,
-        "shots_5": 9.6,
+        "sot_conc_5": 4.8,
+        "shots_5": 11.8,
         "corners_5": 3.6,
-        "fouls_5": 11.0,
+        "fouls_5": 11.8,
         "home_ppg": 1.0,
         "away_ppg": 1.0
       },
       "last5": [
-        {
-          "date": "2026-11-07",
-          "opp": "Newcastle",
-          "venue": "H",
-          "gf": 1,
-          "ga": 1,
-          "res": "D",
-          "xg": 0.7,
-          "xga": 1.14
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Man City",
-          "venue": "A",
-          "gf": 1,
-          "ga": 1,
-          "res": "D",
-          "xg": 0.74,
-          "xga": 1.87
-        },
         {
           "date": "2026-11-29",
           "opp": "Bournemouth",
@@ -2306,6 +2286,26 @@
           "res": "D",
           "xg": 1.63,
           "xga": 2.57
+        },
+        {
+          "date": "2026-12-12",
+          "opp": "Brentford",
+          "venue": "H",
+          "gf": 0,
+          "ga": 2,
+          "res": "L",
+          "xg": 2.02,
+          "xga": 1.78
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Leeds",
+          "venue": "A",
+          "gf": 0,
+          "ga": 3,
+          "res": "L",
+          "xg": 0.32,
+          "xga": 3.93
         }
       ],
       "squad": [
@@ -2445,62 +2445,42 @@
     },
     "Hull": {
       "name": "Hull",
-      "elo": 1545.2,
+      "elo": 1550.4,
       "season2627": {
-        "played": 14,
-        "w": 5,
+        "played": 16,
+        "w": 6,
         "d": 6,
-        "l": 3,
-        "gf": 19,
-        "ga": 14,
-        "gd": 5,
-        "pts": 21,
+        "l": 4,
+        "gf": 22,
+        "ga": 16,
+        "gd": 6,
+        "pts": 24,
         "ppg": 1.5,
-        "xg_pg": 1.1,
-        "xga_pg": 1.46,
-        "shots_pg": 10.57,
-        "sot_pg": 3.64,
+        "xg_pg": 1.07,
+        "xga_pg": 1.52,
+        "shots_pg": 10.31,
+        "sot_pg": 3.75,
         "sot_c_pg": 5.5,
-        "shot_acc": 34.5,
-        "corners_pg": 4.21,
-        "fouls_pg": 10.86,
-        "yellows_pg": 2.71,
+        "shot_acc": 36.4,
+        "corners_pg": 4.25,
+        "fouls_pg": 10.88,
+        "yellows_pg": 2.88,
         "pos": 9
       },
       "features": {
-        "elo": 1545.19,
+        "elo": 1550.42,
         "ppg_5": 2.0,
-        "gf_5": 1.6,
-        "ga_5": 0.8,
-        "sot_5": 4.4,
-        "sot_conc_5": 6.8,
-        "shots_5": 10.4,
-        "corners_5": 4.4,
+        "gf_5": 1.8,
+        "ga_5": 1.0,
+        "sot_5": 4.8,
+        "sot_conc_5": 5.4,
+        "shots_5": 10.2,
+        "corners_5": 4.8,
         "fouls_5": 10.6,
-        "home_ppg": 1.571,
-        "away_ppg": 1.429
+        "home_ppg": 1.75,
+        "away_ppg": 1.25
       },
       "last5": [
-        {
-          "date": "2026-11-07",
-          "opp": "Arsenal",
-          "venue": "A",
-          "gf": 0,
-          "ga": 1,
-          "res": "L",
-          "xg": 0.36,
-          "xga": 1.26
-        },
-        {
-          "date": "2026-11-22",
-          "opp": "Brighton",
-          "venue": "H",
-          "gf": 2,
-          "ga": 0,
-          "res": "W",
-          "xg": 1.83,
-          "xga": 2.23
-        },
         {
           "date": "2026-11-29",
           "opp": "Crystal Palace",
@@ -2530,6 +2510,26 @@
           "res": "W",
           "xg": 0.82,
           "xga": 1.46
+        },
+        {
+          "date": "2026-12-14",
+          "opp": "Tottenham",
+          "venue": "H",
+          "gf": 2,
+          "ga": 0,
+          "res": "W",
+          "xg": 1.33,
+          "xga": 1.72
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Man City",
+          "venue": "A",
+          "gf": 1,
+          "ga": 2,
+          "res": "L",
+          "xg": 0.42,
+          "xga": 2.19
         }
       ],
       "squad": [
@@ -2669,62 +2669,42 @@
     },
     "Ipswich": {
       "name": "Ipswich",
-      "elo": 1384.3,
+      "elo": 1364.3,
       "season2627": {
-        "played": 14,
+        "played": 16,
         "w": 3,
         "d": 3,
-        "l": 8,
+        "l": 10,
         "gf": 18,
-        "ga": 28,
-        "gd": -10,
+        "ga": 35,
+        "gd": -17,
         "pts": 12,
-        "ppg": 0.86,
-        "xg_pg": 1.15,
-        "xga_pg": 1.97,
-        "shots_pg": 10.93,
-        "sot_pg": 3.57,
-        "sot_c_pg": 5.64,
-        "shot_acc": 32.7,
-        "corners_pg": 3.36,
-        "fouls_pg": 11.93,
-        "yellows_pg": 1.86,
-        "pos": 17
+        "ppg": 0.75,
+        "xg_pg": 1.12,
+        "xga_pg": 1.99,
+        "shots_pg": 10.75,
+        "sot_pg": 3.5,
+        "sot_c_pg": 5.69,
+        "shot_acc": 32.6,
+        "corners_pg": 3.31,
+        "fouls_pg": 11.56,
+        "yellows_pg": 2.0,
+        "pos": 19
       },
       "features": {
-        "elo": 1384.28,
+        "elo": 1364.29,
         "ppg_5": 0.2,
-        "gf_5": 0.8,
-        "ga_5": 2.0,
-        "sot_5": 2.6,
-        "sot_conc_5": 6.4,
-        "shots_5": 10.8,
-        "corners_5": 4.2,
-        "fouls_5": 12.8,
+        "gf_5": 0.6,
+        "ga_5": 2.6,
+        "sot_5": 2.8,
+        "sot_conc_5": 6.2,
+        "shots_5": 10.4,
+        "corners_5": 3.8,
+        "fouls_5": 11.8,
         "home_ppg": 1.0,
         "away_ppg": 0.5
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Bournemouth",
-          "venue": "H",
-          "gf": 1,
-          "ga": 2,
-          "res": "L",
-          "xg": 1.26,
-          "xga": 2.23
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Tottenham",
-          "venue": "A",
-          "gf": 0,
-          "ga": 2,
-          "res": "L",
-          "xg": 0.47,
-          "xga": 2.65
-        },
         {
           "date": "2026-11-28",
           "opp": "Aston Villa",
@@ -2754,6 +2734,26 @@
           "res": "L",
           "xg": 0.44,
           "xga": 1.14
+        },
+        {
+          "date": "2026-12-12",
+          "opp": "Newcastle",
+          "venue": "H",
+          "gf": 0,
+          "ga": 3,
+          "res": "L",
+          "xg": 0.78,
+          "xga": 1.13
+        },
+        {
+          "date": "2026-12-20",
+          "opp": "Brighton",
+          "venue": "A",
+          "gf": 0,
+          "ga": 4,
+          "res": "L",
+          "xg": 1.11,
+          "xga": 3.25
         }
       ],
       "squad": [
@@ -2893,62 +2893,42 @@
     },
     "Leeds": {
       "name": "Leeds",
-      "elo": 1557.7,
+      "elo": 1571.5,
       "season2627": {
-        "played": 14,
-        "w": 6,
-        "d": 5,
+        "played": 16,
+        "w": 7,
+        "d": 6,
         "l": 3,
-        "gf": 19,
+        "gf": 22,
         "ga": 12,
-        "gd": 7,
-        "pts": 23,
-        "ppg": 1.64,
-        "xg_pg": 1.45,
-        "xga_pg": 1.08,
-        "shots_pg": 13.07,
-        "sot_pg": 3.93,
-        "sot_c_pg": 3.79,
-        "shot_acc": 30.1,
-        "corners_pg": 4.43,
-        "fouls_pg": 13.14,
-        "yellows_pg": 1.71,
+        "gd": 10,
+        "pts": 27,
+        "ppg": 1.69,
+        "xg_pg": 1.59,
+        "xga_pg": 1.11,
+        "shots_pg": 13.12,
+        "sot_pg": 3.94,
+        "sot_c_pg": 3.88,
+        "shot_acc": 30.0,
+        "corners_pg": 4.38,
+        "fouls_pg": 12.5,
+        "yellows_pg": 1.75,
         "pos": 5
       },
       "features": {
-        "elo": 1557.67,
-        "ppg_5": 2.4,
-        "gf_5": 2.0,
-        "ga_5": 0.8,
-        "sot_5": 4.4,
-        "sot_conc_5": 2.8,
-        "shots_5": 15.6,
+        "elo": 1571.49,
+        "ppg_5": 2.0,
+        "gf_5": 1.6,
+        "ga_5": 0.6,
+        "sot_5": 3.6,
+        "sot_conc_5": 3.2,
+        "shots_5": 13.6,
         "corners_5": 5.0,
-        "fouls_5": 13.2,
+        "fouls_5": 11.0,
         "home_ppg": 2.25,
-        "away_ppg": 1.0
+        "away_ppg": 1.125
       },
       "last5": [
-        {
-          "date": "2026-11-07",
-          "opp": "Tottenham",
-          "venue": "H",
-          "gf": 1,
-          "ga": 0,
-          "res": "W",
-          "xg": 1.96,
-          "xga": 0.72
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Chelsea",
-          "venue": "A",
-          "gf": 4,
-          "ga": 1,
-          "res": "W",
-          "xg": 2.77,
-          "xga": 0.64
-        },
         {
           "date": "2026-11-28",
           "opp": "Coventry",
@@ -2978,6 +2958,26 @@
           "res": "W",
           "xg": 1.14,
           "xga": 0.44
+        },
+        {
+          "date": "2026-12-12",
+          "opp": "Liverpool",
+          "venue": "A",
+          "gf": 0,
+          "ga": 0,
+          "res": "D",
+          "xg": 1.16,
+          "xga": 2.4
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Fulham",
+          "venue": "H",
+          "gf": 3,
+          "ga": 0,
+          "res": "W",
+          "xg": 3.93,
+          "xga": 0.32
         }
       ],
       "squad": [
@@ -3117,62 +3117,42 @@
     },
     "Liverpool": {
       "name": "Liverpool",
-      "elo": 1601.6,
+      "elo": 1604.0,
       "season2627": {
-        "played": 14,
-        "w": 7,
-        "d": 4,
+        "played": 16,
+        "w": 8,
+        "d": 5,
         "l": 3,
-        "gf": 21,
-        "ga": 15,
-        "gd": 6,
-        "pts": 25,
-        "ppg": 1.79,
-        "xg_pg": 1.79,
-        "xga_pg": 1.29,
-        "shots_pg": 17.5,
-        "sot_pg": 5.0,
-        "sot_c_pg": 3.86,
-        "shot_acc": 28.6,
-        "corners_pg": 6.36,
-        "fouls_pg": 13.43,
-        "yellows_pg": 2.5,
-        "pos": 3
+        "gf": 23,
+        "ga": 16,
+        "gd": 7,
+        "pts": 29,
+        "ppg": 1.81,
+        "xg_pg": 1.82,
+        "xga_pg": 1.28,
+        "shots_pg": 17.75,
+        "sot_pg": 5.25,
+        "sot_c_pg": 3.88,
+        "shot_acc": 29.6,
+        "corners_pg": 6.56,
+        "fouls_pg": 13.62,
+        "yellows_pg": 2.56,
+        "pos": 4
       },
       "features": {
-        "elo": 1601.58,
-        "ppg_5": 2.0,
-        "gf_5": 2.0,
+        "elo": 1603.98,
+        "ppg_5": 1.6,
+        "gf_5": 1.0,
         "ga_5": 1.2,
-        "sot_5": 6.2,
-        "sot_conc_5": 5.2,
-        "shots_5": 21.0,
-        "corners_5": 8.8,
-        "fouls_5": 12.0,
-        "home_ppg": 1.5,
+        "sot_5": 5.2,
+        "sot_conc_5": 4.8,
+        "shots_5": 19.2,
+        "corners_5": 7.6,
+        "fouls_5": 11.4,
+        "home_ppg": 1.75,
         "away_ppg": 1.75
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Crystal Palace",
-          "venue": "A",
-          "gf": 3,
-          "ga": 1,
-          "res": "W",
-          "xg": 2.65,
-          "xga": 2.6
-        },
-        {
-          "date": "2026-11-22",
-          "opp": "Man United",
-          "venue": "H",
-          "gf": 4,
-          "ga": 0,
-          "res": "W",
-          "xg": 4.35,
-          "xga": 0.65
-        },
         {
           "date": "2026-11-29",
           "opp": "Everton",
@@ -3202,6 +3182,26 @@
           "res": "L",
           "xg": 0.65,
           "xga": 2.76
+        },
+        {
+          "date": "2026-12-12",
+          "opp": "Leeds",
+          "venue": "H",
+          "gf": 0,
+          "ga": 0,
+          "res": "D",
+          "xg": 2.4,
+          "xga": 1.16
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Tottenham",
+          "venue": "H",
+          "gf": 2,
+          "ga": 1,
+          "res": "W",
+          "xg": 1.65,
+          "xga": 1.34
         }
       ],
       "squad": [
@@ -3341,62 +3341,42 @@
     },
     "Man City": {
       "name": "Man City",
-      "elo": 1674.3,
+      "elo": 1674.2,
       "season2627": {
-        "played": 14,
-        "w": 8,
-        "d": 3,
+        "played": 16,
+        "w": 9,
+        "d": 4,
         "l": 3,
-        "gf": 27,
-        "ga": 17,
-        "gd": 10,
-        "pts": 27,
-        "ppg": 1.93,
-        "xg_pg": 1.91,
-        "xga_pg": 1.28,
-        "shots_pg": 14.86,
-        "sot_pg": 5.14,
-        "sot_c_pg": 3.79,
-        "shot_acc": 34.6,
-        "corners_pg": 5.79,
-        "fouls_pg": 11.0,
+        "gf": 32,
+        "ga": 21,
+        "gd": 11,
+        "pts": 31,
+        "ppg": 1.94,
+        "xg_pg": 2.0,
+        "xga_pg": 1.24,
+        "shots_pg": 15.5,
+        "sot_pg": 5.19,
+        "sot_c_pg": 3.75,
+        "shot_acc": 33.5,
+        "corners_pg": 6.19,
+        "fouls_pg": 11.19,
         "yellows_pg": 1.5,
         "pos": 2
       },
       "features": {
-        "elo": 1674.27,
-        "ppg_5": 1.2,
-        "gf_5": 1.4,
+        "elo": 1674.24,
+        "ppg_5": 1.8,
+        "gf_5": 2.0,
         "ga_5": 1.4,
-        "sot_5": 4.4,
-        "sot_conc_5": 3.8,
-        "shots_5": 14.0,
-        "corners_5": 5.4,
-        "fouls_5": 10.6,
-        "home_ppg": 2.0,
+        "sot_5": 5.2,
+        "sot_conc_5": 3.4,
+        "shots_5": 16.6,
+        "corners_5": 6.0,
+        "fouls_5": 12.6,
+        "home_ppg": 2.125,
         "away_ppg": 1.5
       },
       "last5": [
-        {
-          "date": "2026-11-07",
-          "opp": "Nott'm Forest",
-          "venue": "A",
-          "gf": 1,
-          "ga": 3,
-          "res": "L",
-          "xg": 1.76,
-          "xga": 1.06
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Fulham",
-          "venue": "H",
-          "gf": 1,
-          "ga": 1,
-          "res": "D",
-          "xg": 1.87,
-          "xga": 0.74
-        },
         {
           "date": "2026-11-29",
           "opp": "Arsenal",
@@ -3426,6 +3406,26 @@
           "res": "D",
           "xg": 2.37,
           "xga": 2.22
+        },
+        {
+          "date": "2026-12-12",
+          "opp": "Chelsea",
+          "venue": "H",
+          "gf": 3,
+          "ga": 3,
+          "res": "D",
+          "xg": 3.12,
+          "xga": 1.51
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Hull",
+          "venue": "H",
+          "gf": 2,
+          "ga": 1,
+          "res": "W",
+          "xg": 2.19,
+          "xga": 0.42
         }
       ],
       "squad": [
@@ -3565,62 +3565,42 @@
     },
     "Man United": {
       "name": "Man United",
-      "elo": 1509.9,
+      "elo": 1495.9,
       "season2627": {
-        "played": 14,
+        "played": 16,
         "w": 2,
         "d": 5,
-        "l": 7,
-        "gf": 18,
-        "ga": 30,
-        "gd": -12,
+        "l": 9,
+        "gf": 21,
+        "ga": 35,
+        "gd": -14,
         "pts": 11,
-        "ppg": 0.79,
-        "xg_pg": 1.71,
-        "xga_pg": 1.98,
-        "shots_pg": 19.0,
-        "sot_pg": 5.57,
-        "sot_c_pg": 5.5,
-        "shot_acc": 29.3,
-        "corners_pg": 5.71,
-        "fouls_pg": 11.36,
-        "yellows_pg": 2.14,
-        "pos": 19
+        "ppg": 0.69,
+        "xg_pg": 1.85,
+        "xga_pg": 1.92,
+        "shots_pg": 19.19,
+        "sot_pg": 5.75,
+        "sot_c_pg": 5.44,
+        "shot_acc": 30.0,
+        "corners_pg": 6.0,
+        "fouls_pg": 11.38,
+        "yellows_pg": 2.19,
+        "pos": 20
       },
       "features": {
-        "elo": 1509.92,
-        "ppg_5": 0.8,
-        "gf_5": 1.6,
-        "ga_5": 3.0,
-        "sot_5": 6.6,
-        "sot_conc_5": 6.4,
-        "shots_5": 19.8,
-        "corners_5": 5.0,
-        "fouls_5": 11.8,
+        "elo": 1495.86,
+        "ppg_5": 0.6,
+        "gf_5": 1.4,
+        "ga_5": 2.4,
+        "sot_5": 7.0,
+        "sot_conc_5": 5.0,
+        "shots_5": 20.8,
+        "corners_5": 5.6,
+        "fouls_5": 11.4,
         "home_ppg": 1.375,
-        "away_ppg": 0.75
+        "away_ppg": 0.375
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Aston Villa",
-          "venue": "H",
-          "gf": 4,
-          "ga": 4,
-          "res": "D",
-          "xg": 3.55,
-          "xga": 2.88
-        },
-        {
-          "date": "2026-11-22",
-          "opp": "Liverpool",
-          "venue": "A",
-          "gf": 0,
-          "ga": 4,
-          "res": "L",
-          "xg": 0.65,
-          "xga": 4.35
-        },
         {
           "date": "2026-11-28",
           "opp": "Brentford",
@@ -3650,6 +3630,26 @@
           "res": "W",
           "xg": 2.21,
           "xga": 1.18
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Crystal Palace",
+          "venue": "A",
+          "gf": 1,
+          "ga": 2,
+          "res": "L",
+          "xg": 2.78,
+          "xga": 1.86
+        },
+        {
+          "date": "2026-12-20",
+          "opp": "Arsenal",
+          "venue": "A",
+          "gf": 2,
+          "ga": 3,
+          "res": "L",
+          "xg": 2.84,
+          "xga": 1.19
         }
       ],
       "squad": [
@@ -3789,62 +3789,42 @@
     },
     "Newcastle": {
       "name": "Newcastle",
-      "elo": 1518.2,
+      "elo": 1556.1,
       "season2627": {
-        "played": 14,
-        "w": 5,
+        "played": 16,
+        "w": 7,
         "d": 4,
         "l": 5,
-        "gf": 18,
-        "ga": 20,
-        "gd": -2,
-        "pts": 19,
-        "ppg": 1.36,
-        "xg_pg": 1.26,
-        "xga_pg": 1.57,
-        "shots_pg": 12.29,
-        "sot_pg": 3.43,
-        "sot_c_pg": 4.93,
-        "shot_acc": 27.9,
-        "corners_pg": 5.29,
-        "fouls_pg": 12.93,
-        "yellows_pg": 3.14,
-        "pos": 12
+        "gf": 25,
+        "ga": 21,
+        "gd": 4,
+        "pts": 25,
+        "ppg": 1.56,
+        "xg_pg": 1.28,
+        "xga_pg": 1.52,
+        "shots_pg": 12.69,
+        "sot_pg": 3.81,
+        "sot_c_pg": 4.62,
+        "shot_acc": 30.0,
+        "corners_pg": 5.38,
+        "fouls_pg": 12.44,
+        "yellows_pg": 3.12,
+        "pos": 8
       },
       "features": {
-        "elo": 1518.21,
-        "ppg_5": 1.6,
-        "gf_5": 1.2,
-        "ga_5": 1.0,
-        "sot_5": 3.8,
-        "sot_conc_5": 4.6,
-        "shots_5": 11.8,
-        "corners_5": 6.8,
-        "fouls_5": 14.6,
+        "elo": 1556.12,
+        "ppg_5": 2.4,
+        "gf_5": 2.0,
+        "ga_5": 0.6,
+        "sot_5": 4.8,
+        "sot_conc_5": 3.8,
+        "shots_5": 13.8,
+        "corners_5": 7.4,
+        "fouls_5": 11.6,
         "home_ppg": 1.125,
-        "away_ppg": 1.375
+        "away_ppg": 2.0
       },
       "last5": [
-        {
-          "date": "2026-11-07",
-          "opp": "Fulham",
-          "venue": "A",
-          "gf": 1,
-          "ga": 1,
-          "res": "D",
-          "xg": 1.14,
-          "xga": 0.7
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Arsenal",
-          "venue": "H",
-          "gf": 2,
-          "ga": 2,
-          "res": "D",
-          "xg": 1.71,
-          "xga": 1.49
-        },
         {
           "date": "2026-11-29",
           "opp": "Brighton",
@@ -3874,6 +3854,26 @@
           "res": "L",
           "xg": 1.28,
           "xga": 1.02
+        },
+        {
+          "date": "2026-12-12",
+          "opp": "Ipswich",
+          "venue": "A",
+          "gf": 3,
+          "ga": 0,
+          "res": "W",
+          "xg": 1.13,
+          "xga": 0.78
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Brentford",
+          "venue": "A",
+          "gf": 4,
+          "ga": 1,
+          "res": "W",
+          "xg": 1.63,
+          "xga": 1.53
         }
       ],
       "squad": [
@@ -4013,62 +4013,42 @@
     },
     "Nott'm Forest": {
       "name": "Nott'm Forest",
-      "elo": 1505.5,
+      "elo": 1514.1,
       "season2627": {
-        "played": 14,
-        "w": 3,
-        "d": 5,
+        "played": 16,
+        "w": 4,
+        "d": 6,
         "l": 6,
-        "gf": 13,
-        "ga": 18,
-        "gd": -5,
-        "pts": 14,
-        "ppg": 1.0,
-        "xg_pg": 1.56,
-        "xga_pg": 1.33,
+        "gf": 17,
+        "ga": 21,
+        "gd": -4,
+        "pts": 18,
+        "ppg": 1.12,
+        "xg_pg": 1.66,
+        "xga_pg": 1.36,
         "shots_pg": 15.5,
-        "sot_pg": 3.57,
-        "sot_c_pg": 3.43,
-        "shot_acc": 23.0,
-        "corners_pg": 4.07,
-        "fouls_pg": 13.71,
-        "yellows_pg": 1.93,
-        "pos": 15
+        "sot_pg": 3.75,
+        "sot_c_pg": 3.38,
+        "shot_acc": 24.2,
+        "corners_pg": 3.94,
+        "fouls_pg": 14.12,
+        "yellows_pg": 2.0,
+        "pos": 13
       },
       "features": {
-        "elo": 1505.52,
-        "ppg_5": 1.6,
-        "gf_5": 1.4,
+        "elo": 1514.07,
+        "ppg_5": 1.8,
+        "gf_5": 1.6,
         "ga_5": 1.2,
-        "sot_5": 3.8,
-        "sot_conc_5": 4.2,
-        "shots_5": 13.0,
-        "corners_5": 3.0,
-        "fouls_5": 13.0,
-        "home_ppg": 1.125,
-        "away_ppg": 0.75
+        "sot_5": 4.6,
+        "sot_conc_5": 3.2,
+        "shots_5": 13.4,
+        "corners_5": 2.8,
+        "fouls_5": 14.2,
+        "home_ppg": 1.375,
+        "away_ppg": 0.875
       },
       "last5": [
-        {
-          "date": "2026-11-07",
-          "opp": "Man City",
-          "venue": "H",
-          "gf": 3,
-          "ga": 1,
-          "res": "W",
-          "xg": 1.06,
-          "xga": 1.76
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Bournemouth",
-          "venue": "A",
-          "gf": 0,
-          "ga": 2,
-          "res": "L",
-          "xg": 1.99,
-          "xga": 2.89
-        },
         {
           "date": "2026-11-27",
           "opp": "Chelsea",
@@ -4098,6 +4078,26 @@
           "res": "D",
           "xg": 1.66,
           "xga": 1.56
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Sunderland",
+          "venue": "A",
+          "gf": 2,
+          "ga": 2,
+          "res": "D",
+          "xg": 2.08,
+          "xga": 2.27
+        },
+        {
+          "date": "2026-12-20",
+          "opp": "Everton",
+          "venue": "H",
+          "gf": 2,
+          "ga": 1,
+          "res": "W",
+          "xg": 2.67,
+          "xga": 0.81
         }
       ],
       "squad": [
@@ -4237,62 +4237,42 @@
     },
     "Sunderland": {
       "name": "Sunderland",
-      "elo": 1464.3,
+      "elo": 1460.9,
       "season2627": {
-        "played": 14,
+        "played": 16,
         "w": 3,
-        "d": 3,
+        "d": 5,
         "l": 8,
-        "gf": 10,
-        "ga": 21,
+        "gf": 14,
+        "ga": 25,
         "gd": -11,
-        "pts": 12,
-        "ppg": 0.86,
-        "xg_pg": 1.31,
-        "xga_pg": 1.63,
-        "shots_pg": 10.79,
-        "sot_pg": 3.07,
-        "sot_c_pg": 4.29,
-        "shot_acc": 28.5,
-        "corners_pg": 3.21,
-        "fouls_pg": 12.14,
-        "yellows_pg": 2.14,
-        "pos": 18
+        "pts": 14,
+        "ppg": 0.88,
+        "xg_pg": 1.36,
+        "xga_pg": 1.61,
+        "shots_pg": 11.25,
+        "sot_pg": 3.19,
+        "sot_c_pg": 4.31,
+        "shot_acc": 28.3,
+        "corners_pg": 3.44,
+        "fouls_pg": 12.25,
+        "yellows_pg": 2.12,
+        "pos": 16
       },
       "features": {
-        "elo": 1464.33,
-        "ppg_5": 1.4,
-        "gf_5": 0.6,
-        "ga_5": 0.8,
-        "sot_5": 1.8,
-        "sot_conc_5": 5.2,
-        "shots_5": 7.6,
-        "corners_5": 1.4,
-        "fouls_5": 14.2,
-        "home_ppg": 1.375,
+        "elo": 1460.85,
+        "ppg_5": 1.0,
+        "gf_5": 1.2,
+        "ga_5": 1.6,
+        "sot_5": 2.8,
+        "sot_conc_5": 4.8,
+        "shots_5": 10.2,
+        "corners_5": 2.6,
+        "fouls_5": 12.0,
+        "home_ppg": 1.125,
         "away_ppg": 0.625
       },
       "last5": [
-        {
-          "date": "2026-11-08",
-          "opp": "Chelsea",
-          "venue": "H",
-          "gf": 1,
-          "ga": 0,
-          "res": "W",
-          "xg": 2.38,
-          "xga": 0.66
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Aston Villa",
-          "venue": "A",
-          "gf": 0,
-          "ga": 0,
-          "res": "D",
-          "xg": 0.25,
-          "xga": 1.03
-        },
         {
           "date": "2026-11-29",
           "opp": "Tottenham",
@@ -4322,6 +4302,26 @@
           "res": "W",
           "xg": 1.02,
           "xga": 1.28
+        },
+        {
+          "date": "2026-12-13",
+          "opp": "Nott'm Forest",
+          "venue": "H",
+          "gf": 2,
+          "ga": 2,
+          "res": "D",
+          "xg": 2.27,
+          "xga": 2.08
+        },
+        {
+          "date": "2026-12-20",
+          "opp": "Crystal Palace",
+          "venue": "H",
+          "gf": 2,
+          "ga": 2,
+          "res": "D",
+          "xg": 1.19,
+          "xga": 0.86
         }
       ],
       "squad": [
@@ -4461,62 +4461,42 @@
     },
     "Tottenham": {
       "name": "Tottenham",
-      "elo": 1502.8,
+      "elo": 1486.9,
       "season2627": {
-        "played": 14,
+        "played": 16,
         "w": 5,
         "d": 5,
-        "l": 4,
-        "gf": 16,
-        "ga": 13,
-        "gd": 3,
+        "l": 6,
+        "gf": 17,
+        "ga": 17,
+        "gd": 0,
         "pts": 20,
-        "ppg": 1.43,
-        "xg_pg": 1.31,
-        "xga_pg": 1.07,
-        "shots_pg": 14.86,
-        "sot_pg": 4.43,
-        "sot_c_pg": 3.21,
-        "shot_acc": 29.8,
-        "corners_pg": 6.86,
-        "fouls_pg": 14.0,
-        "yellows_pg": 1.71,
-        "pos": 10
+        "ppg": 1.25,
+        "xg_pg": 1.34,
+        "xga_pg": 1.12,
+        "shots_pg": 15.44,
+        "sot_pg": 4.69,
+        "sot_c_pg": 3.56,
+        "shot_acc": 30.4,
+        "corners_pg": 7.06,
+        "fouls_pg": 13.62,
+        "yellows_pg": 1.88,
+        "pos": 12
       },
       "features": {
-        "elo": 1502.83,
-        "ppg_5": 1.6,
-        "gf_5": 1.2,
-        "ga_5": 0.6,
+        "elo": 1486.89,
+        "ppg_5": 1.0,
+        "gf_5": 1.0,
+        "ga_5": 1.2,
         "sot_5": 4.4,
-        "sot_conc_5": 2.8,
-        "shots_5": 12.0,
-        "corners_5": 5.0,
-        "fouls_5": 15.4,
+        "sot_conc_5": 3.8,
+        "shots_5": 14.8,
+        "corners_5": 6.0,
+        "fouls_5": 13.2,
         "home_ppg": 1.5,
-        "away_ppg": 1.375
+        "away_ppg": 1.0
       },
       "last5": [
-        {
-          "date": "2026-11-07",
-          "opp": "Leeds",
-          "venue": "A",
-          "gf": 0,
-          "ga": 1,
-          "res": "L",
-          "xg": 0.72,
-          "xga": 1.96
-        },
-        {
-          "date": "2026-11-21",
-          "opp": "Ipswich",
-          "venue": "H",
-          "gf": 2,
-          "ga": 0,
-          "res": "W",
-          "xg": 2.65,
-          "xga": 0.47
-        },
         {
           "date": "2026-11-29",
           "opp": "Sunderland",
@@ -4546,6 +4526,26 @@
           "res": "D",
           "xg": 1.51,
           "xga": 0.92
+        },
+        {
+          "date": "2026-12-14",
+          "opp": "Hull",
+          "venue": "A",
+          "gf": 0,
+          "ga": 2,
+          "res": "L",
+          "xg": 1.72,
+          "xga": 1.33
+        },
+        {
+          "date": "2026-12-19",
+          "opp": "Liverpool",
+          "venue": "A",
+          "gf": 1,
+          "ga": 2,
+          "res": "L",
+          "xg": 1.34,
+          "xga": 1.65
         }
       ],
       "squad": [
@@ -4687,24 +4687,24 @@
   "standings_order": [
     "Arsenal",
     "Man City",
-    "Liverpool",
     "Brighton",
+    "Liverpool",
     "Leeds",
     "Brentford",
-    "Chelsea",
-    "Bournemouth",
-    "Hull",
-    "Tottenham",
     "Aston Villa",
     "Newcastle",
+    "Hull",
+    "Chelsea",
+    "Bournemouth",
+    "Tottenham",
+    "Nott'm Forest",
     "Everton",
     "Coventry",
-    "Nott'm Forest",
-    "Fulham",
-    "Ipswich",
     "Sunderland",
-    "Man United",
-    "Crystal Palace"
+    "Fulham",
+    "Crystal Palace",
+    "Ipswich",
+    "Man United"
   ],
   "h2h": {
     "Arsenal|Nott'm Forest": [
@@ -4989,15 +4989,6 @@
     ],
     "Brentford|Fulham": [
       {
-        "date": "2023-08-19",
-        "season": "2023/24",
-        "home": "Fulham",
-        "away": "Brentford",
-        "hg": 0,
-        "ag": 3,
-        "ftr": "A"
-      },
-      {
         "date": "2024-05-04",
         "season": "2023/24",
         "home": "Brentford",
@@ -5041,6 +5032,15 @@
         "hg": 0,
         "ag": 0,
         "ftr": "D"
+      },
+      {
+        "date": "2026-12-12",
+        "season": "2026/27",
+        "home": "Fulham",
+        "away": "Brentford",
+        "hg": 0,
+        "ag": 2,
+        "ftr": "A"
       }
     ],
     "Bournemouth|Liverpool": [
@@ -5829,15 +5829,6 @@
     ],
     "Arsenal|Man United": [
       {
-        "date": "2023-09-03",
-        "season": "2023/24",
-        "home": "Arsenal",
-        "away": "Man United",
-        "hg": 3,
-        "ag": 1,
-        "ftr": "H"
-      },
-      {
         "date": "2024-05-12",
         "season": "2023/24",
         "home": "Man United",
@@ -5881,6 +5872,15 @@
         "hg": 2,
         "ag": 3,
         "ftr": "A"
+      },
+      {
+        "date": "2026-12-20",
+        "season": "2026/27",
+        "home": "Arsenal",
+        "away": "Man United",
+        "hg": 3,
+        "ag": 2,
+        "ftr": "H"
       }
     ],
     "Aston Villa|Liverpool": [
@@ -6053,15 +6053,6 @@
     ],
     "Brentford|Newcastle": [
       {
-        "date": "2023-09-16",
-        "season": "2023/24",
-        "home": "Newcastle",
-        "away": "Brentford",
-        "hg": 1,
-        "ag": 0,
-        "ftr": "H"
-      },
-      {
         "date": "2024-05-19",
         "season": "2023/24",
         "home": "Brentford",
@@ -6104,6 +6095,15 @@
         "away": "Brentford",
         "hg": 2,
         "ag": 3,
+        "ftr": "A"
+      },
+      {
+        "date": "2026-12-19",
+        "season": "2026/27",
+        "home": "Brentford",
+        "away": "Newcastle",
+        "hg": 1,
+        "ag": 4,
         "ftr": "A"
       }
     ],
@@ -6501,15 +6501,6 @@
     ],
     "Aston Villa|Chelsea": [
       {
-        "date": "2023-09-24",
-        "season": "2023/24",
-        "home": "Chelsea",
-        "away": "Aston Villa",
-        "hg": 0,
-        "ag": 1,
-        "ftr": "A"
-      },
-      {
         "date": "2024-04-27",
         "season": "2023/24",
         "home": "Aston Villa",
@@ -6552,6 +6543,15 @@
         "away": "Chelsea",
         "hg": 1,
         "ag": 4,
+        "ftr": "A"
+      },
+      {
+        "date": "2026-12-21",
+        "season": "2026/27",
+        "home": "Chelsea",
+        "away": "Aston Villa",
+        "hg": 0,
+        "ag": 2,
         "ftr": "A"
       }
     ],
@@ -6613,15 +6613,6 @@
     ],
     "Arsenal|Bournemouth": [
       {
-        "date": "2023-09-30",
-        "season": "2023/24",
-        "home": "Bournemouth",
-        "away": "Arsenal",
-        "hg": 0,
-        "ag": 4,
-        "ftr": "A"
-      },
-      {
         "date": "2024-05-04",
         "season": "2023/24",
         "home": "Arsenal",
@@ -6665,18 +6656,18 @@
         "hg": 1,
         "ag": 2,
         "ftr": "A"
+      },
+      {
+        "date": "2026-12-13",
+        "season": "2026/27",
+        "home": "Arsenal",
+        "away": "Bournemouth",
+        "hg": 4,
+        "ag": 1,
+        "ftr": "H"
       }
     ],
     "Crystal Palace|Man United": [
-      {
-        "date": "2023-09-30",
-        "season": "2023/24",
-        "home": "Man United",
-        "away": "Crystal Palace",
-        "hg": 0,
-        "ag": 1,
-        "ftr": "A"
-      },
       {
         "date": "2024-05-06",
         "season": "2023/24",
@@ -6721,18 +6712,18 @@
         "hg": 2,
         "ag": 1,
         "ftr": "H"
-      }
-    ],
-    "Liverpool|Tottenham": [
+      },
       {
-        "date": "2023-09-30",
-        "season": "2023/24",
-        "home": "Tottenham",
-        "away": "Liverpool",
+        "date": "2026-12-13",
+        "season": "2026/27",
+        "home": "Crystal Palace",
+        "away": "Man United",
         "hg": 2,
         "ag": 1,
         "ftr": "H"
-      },
+      }
+    ],
+    "Liverpool|Tottenham": [
       {
         "date": "2024-05-05",
         "season": "2023/24",
@@ -6777,6 +6768,15 @@
         "hg": 1,
         "ag": 1,
         "ftr": "D"
+      },
+      {
+        "date": "2026-12-19",
+        "season": "2026/27",
+        "home": "Liverpool",
+        "away": "Tottenham",
+        "hg": 2,
+        "ag": 1,
+        "ftr": "H"
       }
     ],
     "Brentford|Nott'm Forest": [
@@ -7733,15 +7733,6 @@
     ],
     "Brighton|Everton": [
       {
-        "date": "2023-11-04",
-        "season": "2023/24",
-        "home": "Everton",
-        "away": "Brighton",
-        "hg": 1,
-        "ag": 1,
-        "ftr": "D"
-      },
-      {
         "date": "2024-02-24",
         "season": "2023/24",
         "home": "Brighton",
@@ -7785,6 +7776,15 @@
         "hg": 1,
         "ag": 1,
         "ftr": "D"
+      },
+      {
+        "date": "2026-12-13",
+        "season": "2026/27",
+        "home": "Brighton",
+        "away": "Everton",
+        "hg": 2,
+        "ag": 1,
+        "ftr": "H"
       }
     ],
     "Fulham|Man United": [
@@ -8237,15 +8237,6 @@
     ],
     "Chelsea|Man City": [
       {
-        "date": "2023-11-12",
-        "season": "2023/24",
-        "home": "Chelsea",
-        "away": "Man City",
-        "hg": 4,
-        "ag": 4,
-        "ftr": "D"
-      },
-      {
         "date": "2024-02-17",
         "season": "2023/24",
         "home": "Man City",
@@ -8289,6 +8280,15 @@
         "hg": 0,
         "ag": 3,
         "ftr": "A"
+      },
+      {
+        "date": "2026-12-12",
+        "season": "2026/27",
+        "home": "Man City",
+        "away": "Chelsea",
+        "hg": 3,
+        "ag": 3,
+        "ftr": "D"
       }
     ],
     "Brentford|Liverpool": [
@@ -8741,15 +8741,6 @@
     ],
     "Everton|Nott'm Forest": [
       {
-        "date": "2023-12-02",
-        "season": "2023/24",
-        "home": "Nott'm Forest",
-        "away": "Everton",
-        "hg": 0,
-        "ag": 1,
-        "ftr": "A"
-      },
-      {
         "date": "2024-04-21",
         "season": "2023/24",
         "home": "Everton",
@@ -8793,6 +8784,15 @@
         "hg": 0,
         "ag": 2,
         "ftr": "A"
+      },
+      {
+        "date": "2026-12-20",
+        "season": "2026/27",
+        "home": "Nott'm Forest",
+        "away": "Everton",
+        "hg": 2,
+        "ag": 1,
+        "ftr": "H"
       }
     ],
     "Aston Villa|Bournemouth": [
@@ -10692,6 +10692,15 @@
         "hg": 0,
         "ag": 2,
         "ftr": "A"
+      },
+      {
+        "date": "2026-12-20",
+        "season": "2026/27",
+        "home": "Brighton",
+        "away": "Ipswich",
+        "hg": 4,
+        "ag": 0,
+        "ftr": "H"
       }
     ],
     "Aston Villa|Ipswich": [
@@ -10935,6 +10944,15 @@
         "hg": 3,
         "ag": 0,
         "ftr": "H"
+      },
+      {
+        "date": "2026-12-12",
+        "season": "2026/27",
+        "home": "Ipswich",
+        "away": "Newcastle",
+        "hg": 0,
+        "ag": 3,
+        "ftr": "A"
       }
     ],
     "Arsenal|Ipswich": [
@@ -11102,6 +11120,15 @@
         "hg": 2,
         "ag": 1,
         "ftr": "H"
+      },
+      {
+        "date": "2026-12-20",
+        "season": "2026/27",
+        "home": "Sunderland",
+        "away": "Crystal Palace",
+        "hg": 2,
+        "ag": 2,
+        "ftr": "D"
       }
     ],
     "Fulham|Leeds": [
@@ -11120,6 +11147,15 @@
         "home": "Leeds",
         "away": "Fulham",
         "hg": 1,
+        "ag": 0,
+        "ftr": "H"
+      },
+      {
+        "date": "2026-12-19",
+        "season": "2026/27",
+        "home": "Leeds",
+        "away": "Fulham",
+        "hg": 3,
         "ag": 0,
         "ftr": "H"
       }
@@ -11200,6 +11236,15 @@
         "hg": 0,
         "ag": 5,
         "ftr": "A"
+      },
+      {
+        "date": "2026-12-13",
+        "season": "2026/27",
+        "home": "Sunderland",
+        "away": "Nott'm Forest",
+        "hg": 2,
+        "ag": 2,
+        "ftr": "D"
       }
     ],
     "Leeds|Tottenham": [
@@ -11565,6 +11610,15 @@
       {
         "date": "2026-01-01",
         "season": "2025/26",
+        "home": "Liverpool",
+        "away": "Leeds",
+        "hg": 0,
+        "ag": 0,
+        "ftr": "D"
+      },
+      {
+        "date": "2026-12-12",
+        "season": "2026/27",
         "home": "Liverpool",
         "away": "Leeds",
         "hg": 0,
@@ -12119,6 +12173,50 @@
         "home": "Man United",
         "away": "Coventry",
         "hg": 3,
+        "ag": 1,
+        "ftr": "H"
+      }
+    ],
+    "Aston Villa|Coventry": [
+      {
+        "date": "2026-12-13",
+        "season": "2026/27",
+        "home": "Coventry",
+        "away": "Aston Villa",
+        "hg": 0,
+        "ag": 6,
+        "ftr": "A"
+      }
+    ],
+    "Hull|Tottenham": [
+      {
+        "date": "2026-12-14",
+        "season": "2026/27",
+        "home": "Hull",
+        "away": "Tottenham",
+        "hg": 2,
+        "ag": 0,
+        "ftr": "H"
+      }
+    ],
+    "Bournemouth|Coventry": [
+      {
+        "date": "2026-12-19",
+        "season": "2026/27",
+        "home": "Bournemouth",
+        "away": "Coventry",
+        "hg": 1,
+        "ag": 1,
+        "ftr": "D"
+      }
+    ],
+    "Hull|Man City": [
+      {
+        "date": "2026-12-19",
+        "season": "2026/27",
+        "home": "Man City",
+        "away": "Hull",
+        "hg": 2,
         "ag": 1,
         "ftr": "H"
       }

@@ -5,3 +5,5 @@ venv/
 .DS_Store
 data/
 .vercel/
+
+node_modules/

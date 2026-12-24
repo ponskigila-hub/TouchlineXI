@@ -4,6 +4,44 @@
 
 TouchlineXI is an applied machine learning web application built for football coaches, opposition analysts, and data practitioners. Trained on four seasons of real English Premier League match data (2023/24–2026/27), it pairs interpretable **Multinomial Logistic Regression** and **Poisson Expected Goals (GLM)** models with an interactive tactical pitch, real-time "what-if" game-plan simulation, and rest-of-season Monte Carlo forecasting.
 
+## Run it
+
+Download or clone the repository and double-click `index.html`. Nothing to install and no server. Chrome or Edge with hardware acceleration is recommended for the 3D match.
+
+## 3D match and Draft XI
+
+* **Play in 3D**: 22 real players with their own pace, strong and weak foot, play styles and build. Watch, or take control (`WASD` move, `Shift` sprint, `J` pass or switch, `I` through ball, `L` cross, `K` hold to shoot or slide; gamepads work too). Goals come from the ball crossing the line, not from a pre-drawn result.
+* **Match report**: shot map, expected goals over time, player ratings, heatmaps, and a plain-language summary. "Play it 30 more times" shows whether the result was typical.
+* **Draft XI**: spin a club, pick a player, fill eleven places, play a 38-game season (34 in Germany), then open any fixture in 3D. Clubs from England, Spain, Italy and Germany.
+
+**How the 3D match agrees with the model.** The match model gives expected goals for both teams. `match3d/src/tune.js` turns them into a finishing level so that the engine averages about the same number of goals. Check it with `node match3d/tools/calibrate.mjs 400`.
+
+**What is estimated.** Shirt numbers follow the position (1 to 11), not the real squad number. Heights come from Wikidata; 181 cm is used when unknown. Hair, beard and skin shade are hand-set for most Premier League starters, neutral for others, and can be changed on the player card. Draft XI uses a steeper rating effect (0.055 per point) than the one measured on this season's data (0.033), so that an elite team can reach 90 points or more.
+
+### Changing the 3D match
+
+```
+cd match3d
+npm install
+npm run build     # writes ../assets/match3d.js
+npm test          # plays full matches and checks collisions, rules and tables
+```
+
+After editing `ml/template.html`, run `python ml/train_pl_model.py` to rebuild `index.html`. `python ml/build_players.py` rebuilds `assets/players.js`.
+
+### Credits
+
+| Part | Source | Licence |
+| --- | --- | --- |
+| Player ratings, feet, play styles | [EA SPORTS FC 27 Player Ratings](https://www.kaggle.com/datasets/mikedpad/ea-sports-fc27-player-ratings), snapshot 12 September 2026 | Unofficial, non-commercial and educational use. Ratings belong to Electronic Arts |
+| Bodies, kit, hair, skin | [MakeHuman](http://www.makehumancommunity.org) | CC0 |
+| Running, sliding, jumping | [Quaternius Universal Animation Library](https://quaternius.com) | CC0 |
+| Kicking | [CMU motion capture database](http://mocap.cs.cmu.edu) | Free to use |
+| Heights | [Wikidata](https://www.wikidata.org) | CC0 |
+| 3D library | [three.js](https://threejs.org) | MIT |
+
+No club badges, sponsors or player photos are used. The project is not affiliated with any club, league, player or game publisher.
+
 ## Core Capabilities
 
 * **Match Lab & Tactical Pitch**: Select any Home and Away matchup across all 20 current Premier League clubs, compare formations (`4-3-3`, `4-2-3-1`, `3-4-2-1`, `4-4-2`, `3-5-2`), and inspect club zone strength indices (`xG/90`, `xGA/90`, Shot Accuracy %, Set-Piece Corners/90).
@@ -67,11 +105,14 @@ TouchlineXI uses a **train-offline, infer-in-browser** architecture: Python trai
 
 ```
 TouchlineXI/
-├── index.html                          # Self-contained interactive web app (Tailwind + Chart.js + JS ML engine)
+├── index.html                          # Interactive web app (built from ml/template.html)
+├── assets/                             # Players, 3D match bundle, body and motion data, vendored Tailwind and Chart.js
+├── match3d/                            # Source, tests and asset tools of the 3D match
 ├── vercel.json                         # Static hosting headers and configuration
 ├── .vercelignore                       # Excludes offline ML pipeline from static deployment
 ├── ml/
 │   ├── train_pl_model.py               # Chronological feature engineering, L-BFGS-B training, and HTML build script
+│   ├── build_players.py                # Joins the real XIs with player attributes -> assets/players.js
 │   ├── model_bundle.json               # Serialized model weights, validation metrics, and 2026/27 club profiles
 │   ├── template.html                   # Source frontend template compiled into index.html
 │   └── requirements.txt                # Python dependencies (numpy, pandas, scipy)
