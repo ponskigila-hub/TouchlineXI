@@ -114,9 +114,9 @@ def curl(V):
     V = V.copy()
     for s in "LR":
         wr, i1, i5, tip = (joint(n, V) for n in (f"wrist.{s}____head", f"finger2-1.{s}____head", f"finger5-1.{s}____head", f"finger3-3.{s}____tail"))
-        ax = (i5 - i1) if s == "L" else (i1 - i5)
+        ax = i5 - i1
         for f in range(2, 6):
-            for j, ang in ((3, 22), (2, 30), (1, 16 + 3 * f)):
+            for j, ang in ((3, 40), (2, 62), (1, 44 + 3 * f)):  # a loosely closed fist, as runners hold it
                 b = f"finger{f}-{j}.{s}"; piv = joint(b + "____head", V); R = rot(ax, np.radians(ang) * (1 if s == "L" else -1) * CURL)
                 ww = np.zeros(NV)
                 for q in range(j, 4):
@@ -243,7 +243,7 @@ for side in "LR":
     under |= (((rows[tri][:, :, :3] - o_) @ d_).max(1) < edge - .12) & (rows[tri][:, :, 0].mean(1) * sg > 1.2) & (wsum(["uarm" + side, "clav" + side])[fo].mean(1) > .4)
 print("arm triangles hidden by sleeves:", int((under & ~hide).sum()))
 skin1 = compact(rows, tri[~isleg & ~hide & ~under])
-knee = clip(rows, tri[isleg & (rows[tri][:, :, 1].mean(1) < HIP)], lambda r: HEM + .75 - r[:, 1]); knee = clip(*knee, lambda r: r[:, 1] - (SOCK - .12))
+knee = clip(rows, tri[isleg & (rows[tri][:, :, 1].mean(1) < HIP)], lambda r: HEM + .4 - r[:, 1]); knee = clip(*knee, lambda r: r[:, 1] - (SOCK - .12))
 skin = (np.vstack([skin1[0], knee[0]]), np.vstack([skin1[1], knee[1] + len(skin1[0])]))
 off = [(V + n * .055).copy() for V, n in zip(SHAPES, nrm)]
 c, uv, tri, vi = corners(np.hstack([np.hstack(off), W1, MASK * 0]), bf[body], uvb, bft[body])
@@ -297,7 +297,7 @@ n = cv2.imread(f"{SYS}/clothes/male_casualsuit06/male_casualsuit06_normal.png")[
 n[int(.425 * 2048):int(.53 * 2048)] = cv2.GaussianBlur(n, (0, 0), 14)[int(.425 * 2048):int(.53 * 2048)]   # jeans waistband and pockets
 n[int(.53 * 2048):] = cv2.GaussianBlur(n, (0, 0), 5)[int(.53 * 2048):]
 ao = cv2.resize(cv2.imread(f"{SYS}/clothes/male_casualsuit06/male_casualsuit06_ao.png", 0), (2048, 2048), interpolation=cv2.INTER_AREA)[:H]
-ao = np.maximum(ao, 95); cut = int(.425 * 2048)
+ao = np.maximum(ao, 95); cut = int(.425 * 2048); ao[cut:] = np.maximum(ao[cut:], 185)
 band = ao[cut:int(.535 * 2048)]; band[:] = np.maximum(band, 205)
 r0 = int(.66 * H); n[r0:, int(.58 * 2048):] = (255, 128, 128); ao[r0:, int(.58 * 2048):] = 255
 # boot shading only: brightness of the CC0 trainer texture, heavily smoothed so no maker's mark survives
@@ -442,14 +442,120 @@ def add(name, q, hip, loop, fps=30):
     print(f"{name:12s} {len(q):4d}f  hip y {hip[:,1].min():.2f}-{hip[:,1].max():.2f}  lowest toe {low.min()-rest_toe:+.3f}..{low.max()-rest_toe:+.3f}")
 G1 = Glb(f"{A}/x/ual1/Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb"); G2 = Glb(f"{A}/x/ual2/Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb")
 r1, r2 = G1.clip("A_TPose"), G2.clip("A_TPose")
-for out, src, lp in (("idle", "Idle_Loop", 1), ("walk", "Walk_Loop", 1), ("jog", "Jog_Fwd_Loop", 1), ("sprint", "Sprint_Loop", 1), ("jump", "Jump_Start", 0), ("land", "Jump_Land", 0), ("fall", "Death01", 0), ("hit", "Hit_Chest", 0), ("ready", "Crouch_Idle_Loop", 1), ("dance", "Dance_Loop", 1), ("pickup", "PickUp_Table", 0)):
+CM = f"{A}/cmu-mocap"; gitshow = lambda p: subprocess.run(["git", "-C", CM, "show", "HEAD:" + p], capture_output=True, text=True, check=True).stdout
+from scipy.spatial.transform import Rotation as Ro
+
+# ---- running, walking and side-stepping: whole strides cut out of motion capture, turned to face +z and resampled to NP frames per stride,
+# frame 0 = left foot furthest in front (in the direction of travel). The game picks the frame from the distance covered, so any two strides can be blended.
+NP = 40
+def slerp_at(q, t):  # q: frames x 4, t: fractional frames
+    a = np.floor(t).astype(int).clip(0, len(q) - 1); b_ = (a + 1).clip(0, len(q) - 1); u = (t - a)[:, None]
+    qa, qb = q[a], q[b_]; qb = np.where((qa * qb).sum(1, keepdims=True) < 0, -qb, qb); o = qa * (1 - u) + qb * u; return o / np.linalg.norm(o, axis=1, keepdims=True)
+def cycle(p, move=0.0, vmin=.7, lo=.35, hi=1.5):  # move: direction of travel relative to the way he faces (radians, + = to his left); vmin: slowest speed accepted
+    w_, fps = bvh(gitshow(p)); ref = {k: (a[:1], b[:1]) for k, (a, b) in w_.items()}; st = max(1, round(fps / 60)); w_ = {k: (a[1::st], b[1::st]) for k, (a, b) in w_.items()}; fps /= st
+    q, h = retarget(w_, ref, MAPC)
+    P_, _ = fwd(q, h); feat = np.concatenate([P_[b] - h * [1, 0, 1] for b in ("footL", "footR", "toeL", "toeR", "shinL", "shinR", "handL", "handR")], 1); vf = np.gradient(feat, axis=0) * fps * .12; F_ = np.hstack([feat, vf]); best = (9e9,)
+    for n in range(int(lo * fps), min(int(hi * fps), len(q) - 2)):
+        e = np.linalg.norm(F_[n:] - F_[:-n], axis=1); d_ = (h[n:] - h[:-n])[:, [0, 2]]; f_ = q2m(q[:len(d_), 0])[:, [0, 2], 2]; e = np.where((np.linalg.norm(d_, axis=1) > vmin * n / fps) & (np.abs(np.angle(np.exp(1j * (np.arctan2(d_[:, 0], d_[:, 1]) - np.arctan2(f_[:, 0], f_[:, 1]) - move)))) < .6), e, 9e8); k = int(e.argmin())
+        if e[k] * (1 + .15 * n / fps) < best[0]: best = (e[k] * (1 + .15 * n / fps), k, n, e[k])
+    _, k, n, err = best; t = k + np.arange(NP) / NP * n; tr = h[k + n] - h[k]; dist = np.hypot(tr[0], tr[2]); T_ = n / fps
+    yaw = np.arctan2(tr[0], tr[2]) - move; Ry = Ro.from_euler("y", -yaw).as_matrix(); u = np.arange(NP)[:, None] / NP
+    hh = np.stack([np.interp(t, np.arange(len(h)), h[:, c]) for c in range(3)], 1); hh -= h[k] * [1, 0, 1] + tr * [1, 0, 1] * u; hh[:, 1] -= u[:, 0] * (h[k + n, 1] - h[k, 1]); hh = hh @ Ry.T
+    qq = np.zeros((NP, NB, 4))
+    for b in range(NB):
+        Q0 = slerp_at(q[:, b], t); d = (Ro.from_quat(q[k, b]) * Ro.from_quat(q[k + n, b]).inv()).as_rotvec(); Q0 = (Ro.from_rotvec(d[None] * u) * Ro.from_quat(Q0)).as_quat()  # close the loop
+        qq[:, b] = (Ro.from_matrix(Ry) * Ro.from_quat(Q0)).as_quat() if b == 0 else Q0
+    P2, _ = fwd(qq, hh); mv = np.array([np.sin(move), np.cos(move)]); along = (P2["footL"][:, [0, 2]] - P2["footR"][:, [0, 2]]) @ mv; s0 = int(along.argmax()); qq, hh = np.roll(qq, -s0, 0), np.roll(hh, -s0, 0)
+    for i in range(1, NP): fl = (qq[i] * qq[i - 1]).sum(-1) < 0; qq[i][fl] *= -1
+    P2, _ = fwd(qq, hh); rest = (HEADS["toeL"][1] - GROUND) * S; low = np.minimum(P2["toeL"][:, 1], P2["toeR"][:, 1]).min() - rest; hh[:, 1] -= low  # the lowest toe touches the grass
+    P2, _ = fwd(qq, hh); con = {}
+    for s_ in "LR":  # a foot is planted while its toe is low and slides back at the speed of the ground
+        y = P2["toe" + s_][:, 1] - rest; v = -np.gradient(np.r_[P2["toe" + s_][-1:, [0, 2]], P2["toe" + s_][:, [0, 2]], P2["toe" + s_][:1, [0, 2]]] @ mv)[1:-1] * NP / T_; c = (y < .045) & (v > .45 * dist / T_); con[s_] = c
+    return qq, hh, dict(speed=round(float(dist / T_), 3), dist=round(float(dist), 3), err=round(float(err), 3), con=["".join("1" if x else "0" for x in con[s_]) for s_ in "LR"])
+if os.environ.get("CAND"):
+    names = {os.path.basename(x)[:-4]: x for x in subprocess.run(["git", "-C", CM, "ls-tree", "-r", "--name-only", "HEAD"], capture_output=True, text=True).stdout.split() if x.endswith(".bvh")}
+    for c_ in os.environ["CAND"].split():
+        n_, *r_ = c_.split(":")
+        try: _, hh, i_ = cycle(names[n_], *(float(x) for x in r_)); print(n_, i_, "hip %.2f-%.2f" % (hh[:, 1].min(), hh[:, 1].max()))
+        except Exception as e: print(n_, "failed", repr(e)[:90])
+    sys.exit()
+for out, src, lp in (("jump", "Jump_Start", 0), ("land", "Jump_Land", 0), ("fall", "Death01", 0), ("hit", "Hit_Chest", 0), ("ready", "Crouch_Idle_Loop", 1), ("dance", "Dance_Loop", 1), ("pickup", "PickUp_Table", 0)):
     q, h = retarget(G1.clip(src), r1, MAP1); h = h - [h[0, 0], 0, h[0, 2]]
     add(out, q[:-1] if lp else q, h[:-1] if lp else h, lp)
 for out, src, lp in (("slide", "Slide_Start", 0), ("slideup", "Slide_Exit", 0), ("getup", "LayToIdle", 0), ("knock", "Hit_Knockback", 0), ("throw", "OverhandThrow", 0), ("fold", "Idle_FoldArms_Loop", 1), ("yes", "Yes", 0)):
     q, h = retarget(G2.clip(src), r2, MAP2); h = h - [h[0, 0], 0, h[0, 2]]
     add(out, q[:-1] if lp else q, h[:-1] if lp else h, lp)
-CM = f"{A}/cmu-mocap"; gitshow = lambda p: subprocess.run(["git", "-C", CM, "show", "HEAD:" + p], capture_output=True, text=True, check=True).stdout
-from scipy.spatial.transform import Rotation as Ro
+# ---- running strides. Motion capture of ordinary people jogging looked hunched on these bodies, so the strides are built from the joint angles
+# measured on trained runners (sagittal curves after Novacheck 1998 and Mann & Hagy 1980): x = share of the stride since the foot landed, y = degrees.
+RUNS = {  # duty: share of the stride a foot is on the ground; ahead: where the toes land in front of the hips (m); swing: thigh and knee angle while the foot is in the air
+    "jog": dict(speed=2.8, duty=.38, ahead=.36, lean=6, hipy=.905, bob=.030, push=42, swing=[(.47, -10, 46), (.56, 6, 78), (.65, 24, 88), (.74, 36, 76), (.83, 38, 48), (.92, 33, 22)], arm=(-34, 12), elbow=(82, 100), yaw=6, twist=11),
+    "run": dict(speed=4.5, duty=.31, ahead=.39, lean=8, hipy=.900, bob=.032, push=48, swing=[(.39, -15, 45), (.49, 4, 90), (.59, 32, 104), (.69, 50, 90), (.79, 52, 56), (.89, 41, 23)], arm=(-46, 22), elbow=(78, 104), yaw=7, twist=14),
+    "fast": dict(speed=6.5, duty=.26, ahead=.40, lean=10, hipy=.900, bob=.028, push=52, swing=[(.34, -20, 50), (.44, 4, 100), (.54, 36, 118), (.65, 61, 102), (.75, 65, 70), (.85, 53, 33), (.93, 39, 17)], arm=(-55, 34), elbow=(76, 108), yaw=8, twist=16),
+    "sprint": dict(speed=8.8, duty=.215, ahead=.39, lean=12, hipy=.905, bob=.024, push=55, swing=[(.29, -23, 50), (.39, 2, 104), (.49, 38, 128), (.60, 67, 112), (.70, 74, 82), (.80, 64, 46), (.89, 47, 21)], arm=(-62, 44), elbow=(74, 112), yaw=9, twist=18)}
+cyc = lambda v: .8 + .52 * v - .0156 * v * v  # metres per stride at speed v; engine.js uses the same formula
+Rx = lambda d: Ro.from_euler("x", d, degrees=True).as_matrix(); Ry_ = lambda d: Ro.from_euler("y", d, degrees=True).as_matrix(); Rz = lambda d: Ro.from_euler("z", d, degrees=True).as_matrix()
+H_ = {b: (HEADS[b] - [0, GROUND, 0]) * S for b in BONES}
+def frame(d, ax): d = d / np.linalg.norm(d); ax = ax - d * (ax @ d); ax /= np.linalg.norm(ax); return np.stack([d, ax, np.cross(d, ax)], 1)
+def two(d0, a0, d1, a1): return frame(d1, a1) @ frame(d0, a0).T  # rotation that takes direction d0 to d1 and hinge a0 to a1
+def stride(c):
+    dist = cyc(c["speed"]); D = c["duty"]; on = D * dist; W_ = [{} for _ in range(NP)]; hip = np.zeros((NP, 3)); con = {}; land = {"L": -.10, "R": .40}  # frame 0: left leg furthest in front, just before it lands
+    toe0 = H_["toeL"][1]; ank = H_["footL"] - H_["toeL"]; ground = {}
+    for i in range(NP):
+        p = i / NP; W = W_[i]; mid = (p + land["L"] * -0 - (-land["L"]) - D / 2) * 4 * np.pi  # the hips are lowest halfway through each contact
+        hip[i] = [.012 * np.sin((p - .10 - D / 2 + .25) * 2 * np.pi), c["hipy"] - c["bob"] * np.cos(mid) * .5, 0]
+        s1 = np.sin((p + .25) * 2 * np.pi)  # +1 when the left leg is in front
+        W["hips"] = Ry_(-c["yaw"] * s1) @ Rz(-3.0 * np.cos((p - .10 - D / 2) * 2 * np.pi)) @ Rx(c["lean"] * .55 + 4)
+        W["spine"] = Ry_(-c["yaw"] * .1 * s1) @ Rz(-.8 * np.cos((p - .10 - D / 2) * 2 * np.pi)) @ Rx(c["lean"] * .9)
+        W["chest"] = Ry_(c["twist"] * s1) @ Rz(1.2 * np.cos((p - .10 - D / 2) * 2 * np.pi)) @ Rx(c["lean"] + 1.0 * np.cos(mid)); W["neck"] = Ry_(c["twist"] * .3 * s1) @ Rx(c["lean"] * .7); W["head"] = Ry_(c["twist"] * .08 * s1) @ Rx(1.5 + 1.2 * np.cos(mid - .6))
+        pos = {"hips": hip[i]}
+        for b in ("spine", "chest"): pos[b] = pos[PAR[b]] + W[PAR[b]] @ (H_[b] - H_[PAR[b]])
+        for s_, sg in (("L", 1), ("R", -1)):
+            q = (p - (.10 if s_ == "L" else .60)) % 1; con.setdefault(s_, []).append(q < D or q > .999); hj = pos["hips"] + W["hips"] @ (H_["thigh" + s_] - H_["hips"])
+            x_t = sg * (.055 - .006 * c["speed"])  # feet land close to the middle line
+            def stance(q_):  # ankle position and foot pitch while the toes stay on one spot of ground
+                u = q_ / D; pit = c["push"] * smooth(.48, 1.05, u) ** 1.15 - 7 * (1 - smooth(0, .18, u)); R = Rx(pit); a = np.array([x_t, toe0 + max(0, -pit) * .0016, c["ahead"] - on * u]) + R @ (ank * [0, 1, 1]); return a, pit
+            l1, l2 = np.linalg.norm(H_["shin" + s_] - H_["thigh" + s_]), np.linalg.norm(H_["foot" + s_] - H_["shin" + s_])
+            def angles(q_):  # thigh and knee angle that put the ankle where the stance needs it, for hips at rest height
+                t_ = stance(q_)[0] - np.array([hj[0], c["hipy"], 0]); d_ = min(np.hypot(t_[1], t_[2]), (l1 + l2) * .998); k_ = np.pi - np.arccos((l1 * l1 + l2 * l2 - d_ * d_) / (2 * l1 * l2)); return np.degrees([np.arctan2(t_[2], -t_[1]) + np.arcsin(l2 * np.sin(k_) / d_), k_])
+            if q < D: a, pit = stance(q)
+            else:  # in the air: from the angles at toe-off, through the measured ones, to the angles at landing, without a jump in speed at either end
+                from scipy.interpolate import CubicSpline
+                A0, A1, e = angles(D), angles(0.), .02; K_ = np.array(c["swing"]); cs = CubicSpline(np.r_[D, K_[:, 0], 1.], np.vstack([A0, K_[:, 1:], A1]), bc_type=((1, (A0 - angles(D - e)) / e), (1, (angles(e) - A1) / e)))
+                t, k_ = np.radians(cs(q)); k_ = max(k_, .05); a = hj + np.array([0, -l1 * np.cos(t) - l2 * np.cos(t - k_), l1 * np.sin(t) + l2 * np.sin(t - k_)]); a[0] = x_t + sg * .012 * np.sin(np.pi * (q - D) / (1 - D)); u = (q - D) / (1 - D)
+                w_ = 1 - smooth(0, .25, u) if u < .5 else smooth(.8, 1, u); tgt = stance(D if u < .5 else 0.)[0]; end = hj + np.array([0, *[(-l1 * np.cos(x0) - l2 * np.cos(x0 - x1), l1 * np.sin(x0) + l2 * np.sin(x0 - x1)) for x0, x1 in [np.radians(A0 if u < .5 else A1)]][0]]); a = a + (tgt - end) * [0, 1, 1] * w_  # the hips move up and down a little
+                free = np.degrees(k_ - t) + 10 * np.sin(np.pi * min(u * 1.6, 1)) - 6  # the foot hangs roughly square to the shin
+                p0, p1 = stance(D)[1], stance(0.)[1]; pit = p0 * (1 - smooth(0, .3, u)) + free * smooth(0, .3, u) * (1 - smooth(.72, 1, u)) + p1 * smooth(.72, 1, u)
+            leg_to(W, s_, sg, hj, a, pit, pit * (.25 if q < D else .85))
+            # arm: swings against the leg on the same side, elbow closed most in front
+            ph_ = np.cos((p - (.5 if s_ == "L" else 0.) - .02) * 2 * np.pi); lo, hi = c["arm"]; ua = np.radians((lo + hi) / 2 + (hi - lo) / 2 * ph_); e_ = np.radians(c["elbow"][0] + (c["elbow"][1] - c["elbow"][0]) * (.5 + .5 * np.cos((p - (.5 if s_ == "L" else 0.) - .10) * 2 * np.pi)))
+            ab = np.radians(17 - 5 * ph_); W["clav" + s_] = W["chest"] @ Rz(sg * -5) @ Ry_(-sg * 6 * ph_)
+            u1 = np.array([sg * np.sin(ab), -np.cos(ab) * np.cos(ua), np.cos(ab) * np.sin(ua)]); inn = np.radians(9 + 13 * (.5 + .5 * ph_)); f1 = np.array([-sg * np.sin(inn), -np.cos(inn) * np.cos(ua + e_), np.cos(inn) * np.sin(ua + e_)]); C_ = Ry_(c["twist"] * .45 * s1) @ Rx(c["lean"] * .5); u1, f1 = C_ @ u1, C_ @ f1; hx = np.cross(f1, u1)
+            arm_to(W, s_, u1, f1, hx)
+    return local(W_), hip, dict(speed=c["speed"], dist=round(float(dist), 3), cycle=1, con=["".join("1" if x else "0" for x in con[s_]) for s_ in "LR"])
+def local(W_):  # world rotations -> rotation of every bone in its parent
+    q = np.zeros((len(W_), NB, 4))
+    for i in range(len(W_)):
+        for k, b in enumerate(BONES): q[i, k] = Ro.from_matrix(W_[i][b] if PAR[b] is None else W_[i][PAR[b]].T @ W_[i][b]).as_quat()
+        if i: fl = (q[i] * q[i - 1]).sum(-1) < 0; q[i][fl] *= -1
+    return q
+def standing(n=90):  # relaxed, upright, breathing, weight moving slowly from one leg to the other
+    W_, hip = [{} for _ in range(n)], np.zeros((n, 3))
+    for i in range(n):
+        p = i / n * 2 * np.pi; W = W_[i]; br = np.sin(2 * p); hip[i] = [.012 * np.sin(p), .938, -.01]; W["hips"] = Rz(-1.2 * np.sin(p)) @ Rx(3); W["spine"] = Rz(.6 * np.sin(p)) @ Rx(1); W["chest"] = Rx(1 - .8 * br); W["neck"] = Rx(3); W["head"] = Ry_(2 * np.sin(p + 1)) @ Rx(1)
+        for s_, sg in (("L", 1), ("R", -1)):
+            hj = hip[i] + W["hips"] @ (H_["thigh" + s_] - H_["hips"]); leg_to(W, s_, sg * 2.2, hj, np.array([sg * .125, H_["footL"][1], .035 * sg]), 0, 0)
+            ab, e_ = np.radians(13 + .8 * br), np.radians(20 + 1.5 * br); W["clav" + s_] = W["chest"] @ Rz(sg * -4); u1 = np.array([sg * np.sin(ab), -np.cos(ab), np.sin(np.radians(-3))]); u1 /= np.linalg.norm(u1); f1 = np.array([sg * .03, -np.cos(e_), np.sin(e_)]); f1 /= np.linalg.norm(f1); arm_to(W, s_, u1, f1, np.cross(f1, u1))
+    return local(W_), hip
+def leg_to(W, s_, out, hj, a, pit, toe):  # ankle at a: the knee follows from the two leg lengths, its hinge almost straight across the body
+    A_, B_ = H_["shin" + s_] - H_["thigh" + s_], H_["foot" + s_] - H_["shin" + s_]; l1, l2 = np.linalg.norm(A_), np.linalg.norm(B_); T_ = a - hj; d = min(np.linalg.norm(T_), (l1 + l2) * .998); T_ = T_ / np.linalg.norm(T_); ax = np.array([1., 0, 0]); ax = ax - T_ * (ax @ T_); ax /= np.linalg.norm(ax); fw_ = np.cross(ax, T_); fw_ = fw_ if fw_[2] > 0 else -fw_
+    ca = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d); k1 = T_ * ca + fw_ * np.sqrt(max(0, 1 - ca * ca)); k2 = T_ * d - k1 * l1; X_ = np.array([1., 0, 0])
+    W["thigh" + s_] = two(A_, X_, k1, ax); W["shin" + s_] = two(B_, X_, k2, ax); W["foot" + s_] = Ry_(out * 5) @ Rx(pit); W["toe" + s_] = Ry_(out * 5) @ Rx(toe)
+def arm_to(W, s_, u1, f1, hx):  # upper arm and forearm directions, hx = elbow hinge
+    a0 = H_["farm" + s_] - H_["uarm" + s_]; b0 = H_["hand" + s_] - H_["farm" + s_]; h0 = np.cross(np.array([0, 0, 1.]), a0); W["uarm" + s_] = two(a0, h0, u1, hx); W["farm" + s_] = two(b0, h0, f1, hx); W["hand" + s_] = W["farm" + s_]
+q, h = standing(); add("idle", q, h, 1)
+for out, c in RUNS.items(): q, h, info = stride(c); add(out, q, h, 1, NP); clips[out].update(info)
+for out, p, mv, vm in (("walk", "007/07_01", 0, .7), ("back", "132/132_13", np.pi, .7), ("side", "078/78_29", -np.pi / 2, 1.5)):
+    q, h, info = cycle(f"data/{p}.bvh", mv, vm); add(out, q, h, 1, NP); clips[out].update(info, cycle=1); print("   ", info)
 for out, p in (("kickA", "data/010/10_01.bvh"), ("kickB", "data/010/10_02.bvh"), ("kickC", "data/010/10_03.bvh"), ("kickD", "data/010/10_05.bvh"), ("kickE", "data/010/10_06.bvh"), ("kickF", "data/011/11_01.bvh")):
     w_, fps = bvh(gitshow(p)); ref = {k: (a[:1], b[:1]) for k, (a, b) in w_.items()}; st = max(1, round(fps / 30)); w_ = {k: (a[1::st], b[1::st]) for k, (a, b) in w_.items()}
     q, h = retarget(w_, ref, MAPC); P_, _ = fwd(q, h)

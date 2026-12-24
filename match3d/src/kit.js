@@ -25,7 +25,7 @@ export function paintKit(k, name, number, ao) {
   fill(g, k.socks, SOCK); fill(g, k.trim, [SOCK[0], SOCK[1] + 10, SOCK[2], 9]);
   fill(g, k.boots || "#f4f6f8", [BOOT[0] - 14, BOOT[1] - 14, BOOT[2] + 24, BOOT[3] + 24]);
   const ink = k.ink || (luminance(k.shirt) > 0.55 ? "#111827" : "#ffffff"), edge = luminance(ink) > 0.5 ? "rgba(0,0,0,.45)" : "rgba(255,255,255,.55)";
-  const text = (s, x, y, size, max, font = "800") => { g.font = `${font} ${size}px "Arial Narrow", "Roboto Condensed", Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; const w = g.measureText(s).width, f = Math.min(1, max / w); g.save(); g.translate(x, y); g.scale(f, 1); if (k.pattern) { g.lineWidth = size * 0.12; g.strokeStyle = edge; g.lineJoin = "round"; g.strokeText(s, 0, 0); } g.fillStyle = ink; g.fillText(s, 0, 0); g.restore(); };
+  const text = (s, x, y, size, max, font = "800") => { g.font = `${font} ${size}px "TXI Display", "Arial Narrow", Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; const w = g.measureText(s).width, f = Math.min(1, max / w); g.save(); g.translate(x, y); g.scale(f, 1); if (k.pattern) { g.lineWidth = size * 0.12; g.strokeStyle = edge; g.lineJoin = "round"; g.strokeText(s, 0, 0); } g.fillStyle = ink; g.fillText(s, 0, 0); g.restore(); };
   if (name) text(name.toUpperCase(), 548, 122, 34, 158); if (number) { text(String(number), 548, 206, 122, 150); text(String(number), 180, 172, 58, 90); }
   if (ao) { g.globalCompositeOperation = "multiply"; g.drawImage(ao, 0, 0, W, H); g.globalCompositeOperation = "source-over"; }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;

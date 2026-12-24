@@ -1,6 +1,7 @@
 // Stadium, pitch, goals, ball, crowd and lights. Everything is generated here: no downloaded images, no brands.
 import * as THREE from "three";
 import { L, W, GW, GH, GD, BR } from "./engine.js";
+import { inkOn } from "./looks.js";
 const canvas = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); return c; };
 const tex = (c, o = {}) => { const t = new THREE.CanvasTexture(c); t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 8; return t; };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -23,10 +24,11 @@ export class Stadium {
   }
   pitch(scene) {
     const N = 512, g = canvas(N, N, (c) => { c.fillStyle = "#5b8f3e"; c.fillRect(0, 0, N, N); for (let i = 0; i < 26000; i++) { const x = rnd() * N, y = rnd() * N, l = 3 + rnd() * 7, h = 84 + rnd() * 30, s = 34 + rnd() * 20, b = 24 + rnd() * 26; c.strokeStyle = `hsla(${h},${s}%,${b}%,.5)`; c.lineWidth = 0.8 + rnd(); for (const [ox, oy] of [[0, 0], [N, 0], [0, N], [-N, 0], [0, -N]]) { if (x + ox < -9 || x + ox > N + 9 || y + oy < -9 || y + oy > N + 9) continue; c.beginPath(); c.moveTo(x + ox, y + oy); c.lineTo(x + ox + (rnd() - 0.5) * 3, y + oy - l); c.stroke(); } } });
-    const map = tex(g, { repeat: true, aniso: 16 }); map.repeat.set(46, 32);
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 0.93, envMapIntensity: 0.25 });
-    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=position.xy;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec2 vP; float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`).replace("#include <map_fragment>", `
+    const map = tex(g, { repeat: true, aniso: 8 }); map.repeat.set(46, 32);
+    const nz = tex(canvas(64, 64, (c) => { const d = c.createImageData(64, 64); for (let i = 0; i < 4096; i++) { d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = rnd() * 255; d.data[i * 4 + 3] = 255; } c.putImageData(d, 0, 0); }), { repeat: true, aniso: 1 }); nz.colorSpace = THREE.NoColorSpace; // smooth noise from a small texture: the grass fills most of the screen, so its shader has to be cheap
+    const m = new THREE.MeshLambertMaterial({ map });
+    m.onBeforeCompile = (s) => { s.uniforms.nz = { value: nz }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=position.xy;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+      varying vec2 vP; uniform sampler2D nz; float vn(vec2 p){return texture2D(nz,p/64.).r;}`).replace("#include <map_fragment>", `
       vec4 t1=texture2D(map,vMapUv), t2=texture2D(map,vMapUv*.237+vec2(.3,.7)); vec3 gc=mix(t1.rgb,t2.rgb,.42);
       float inside=step(abs(vP.x),${(L + 0.0).toFixed(1)}), st=sin((vP.x+${L.toFixed(1)})*3.14159/5.25), band=smoothstep(-.12,.12,st);
       float cross_=smoothstep(-.12,.12,sin((vP.y+34.)*3.14159/8.5));
@@ -36,7 +38,7 @@ export class Stadium {
     const f = new THREE.Mesh(new THREE.PlaneGeometry(2 * L + 24, 2 * W + 20), m); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; scene.add(f);
     // markings as thin geometry so they stay sharp at any zoom
     const P = [], q = (x, z, w, h) => { const a = x - w / 2, b = x + w / 2, c = z - h / 2, d = z + h / 2; P.push(a, 0, c, a, 0, d, b, 0, d, a, 0, c, b, 0, d, b, 0, c); }, w = 0.12, box = (x, z, X, Z) => { q((x + X) / 2, z, Math.abs(X - x) + w, w); q((x + X) / 2, Z, Math.abs(X - x) + w, w); q(x, (z + Z) / 2, w, Math.abs(Z - z)); q(X, (z + Z) / 2, w, Math.abs(Z - z)); };
-    const arc = (cx, cz, r, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * r * 1.6); for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n, r0 = r - w / 2, r1 = r + w / 2, C = Math.cos, S = Math.sin, A = [cx + C(a) * r0, cz + S(a) * r0], B = [cx + C(a) * r1, cz + S(a) * r1], D = [cx + C(b) * r1, cz + S(b) * r1], E = [cx + C(b) * r0, cz + S(b) * r0]; P.push(A[0], 0, A[1], D[0], 0, D[1], B[0], 0, B[1], A[0], 0, A[1], E[0], 0, E[1], D[0], 0, D[1]); } };
+    const arc = (cx, cz, r, a0, a1) => { const n = Math.max(10, Math.ceil(Math.abs(a1 - a0) * r * 1.6)); for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n, r0 = r - w / 2, r1 = r + w / 2, C = Math.cos, S = Math.sin, A = [cx + C(a) * r0, cz + S(a) * r0], B = [cx + C(a) * r1, cz + S(a) * r1], D = [cx + C(b) * r1, cz + S(b) * r1], E = [cx + C(b) * r0, cz + S(b) * r0]; P.push(A[0], 0, A[1], D[0], 0, D[1], B[0], 0, B[1], A[0], 0, A[1], E[0], 0, E[1], D[0], 0, D[1]); } };
     box(-L, -W, L, W); q(0, 0, w, 2 * W); arc(0, 0, 9.15, 0, 6.2832); arc(0, 0, 0.11, 0, 6.2832);
     for (const s of [-1, 1]) { box(s * L, -20.16, s * (L - 16.5), 20.16); box(s * L, -9.16, s * (L - 5.5), 9.16); arc(s * (L - 11), 0, 0.11, 0, 6.2832); const a = Math.acos(5.5 / 9.15); s > 0 ? arc(L - 11, 0, 9.15, Math.PI - a, Math.PI + a) : arc(-L + 11, 0, 9.15, -a, a); for (const z of [-W, W]) { const a0 = s > 0 ? (z < 0 ? Math.PI / 2 : Math.PI) : z < 0 ? 0 : -Math.PI / 2; arc(s * L, z, 1, a0, a0 + Math.PI / 2); } }
     const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute("normal", new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -79,7 +81,7 @@ export class Stadium {
     const ap = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: "#27303b", roughness: 1 })); ap.rotation.x = -Math.PI / 2; ap.position.y = -0.05; scene.add(ap);
   }
   boards(scene, opt) {
-    const words = ["TOUCHLINE XI", "PLAY THE DATA", opt.homeName.toUpperCase(), "xG TELLS THE STORY", "EVERY PASS COUNTS", opt.awayName.toUpperCase()], c = canvas(4096, 64, (g) => { g.fillStyle = "#07101f"; g.fillRect(0, 0, 4096, 64); g.font = '800 40px "Arial Narrow", Arial, sans-serif'; g.textBaseline = "middle"; words.forEach((w, i) => { const x = i * 683; g.fillStyle = i % 2 ? "#0b1b33" : "#0c3b2e"; g.fillRect(x, 0, 683, 64); g.fillStyle = i % 2 ? "#e2e8f0" : "#34d399"; g.textAlign = "center"; g.fillText(w, x + 341, 34); }); });
+    const words = ["TOUCHLINE XI", "PLAY THE DATA", opt.homeName.toUpperCase(), "xG TELLS THE STORY", "EVERY PASS COUNTS", opt.awayName.toUpperCase()], c = canvas(4096, 64, (g) => { g.fillStyle = "#07101f"; g.fillRect(0, 0, 4096, 64); g.font = '850 46px "TXI Display", "Arial Narrow", Arial, sans-serif'; g.textBaseline = "middle"; words.forEach((w, i) => { const x = i * 683; const c = i % 3 < 2 ? "#0d1720" : i === 2 ? opt.home : opt.away; g.fillStyle = c; g.fillRect(x, 0, 683, 64); g.fillStyle = inkOn(c); g.textAlign = "center"; g.fillText(w, x + 341, 34); }); });
     const t = tex(c, { repeat: true, aniso: 8 }); this.boardTex = [];
     const add = (len, x, z, ry) => { const q = t.clone(); q.repeat.set(len / 62, 1); q.needsUpdate = true; this.boardTex.push(q); const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.92, 0.12), [0, 1, 2, 3, 4, 5].map((i) => (i === 4 ? new THREE.MeshStandardMaterial({ map: q, emissive: "#ffffff", emissiveMap: q, emissiveIntensity: 0.75, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ color: "#0b1220" })))); m.position.set(x, 0.46, z); m.rotation.y = ry; m.castShadow = false; scene.add(m); };
     add(2 * L + 8, 0, -W - 4.6, 0); add(2 * L + 8, 0, W + 4.6, Math.PI); add(2 * W + 8, -L - 5.4, 0, Math.PI / 2); add(2 * W + 8, L + 5.4, 0, -Math.PI / 2);

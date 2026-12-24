@@ -8,10 +8,10 @@ const chunks = []; let off = 0;
 const put = (ta) => { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength); while (off % 4) { chunks.push(Buffer.alloc(1)); off++; } const r = [off, ta.length]; chunks.push(b); off += b.length; return r; };
 const T = { pos: Int16Array, delta: Int16Array, uv: Uint16Array, si: Uint8Array, sw: Uint8Array, mask: Uint8Array, pid: Uint16Array, idx: Uint16Array, q: Int16Array, hip: Int16Array };
 const get = (k, [o, n]) => new T[k](bin.buffer.slice(bin.byteOffset + o, bin.byteOffset + o + n * T[k].BYTES_PER_ELEMENT));
-const LOD = { skin: [8200, 2600], kit: [7200, 2400] };
+const LOD = { skin: [8200, 4200], kit: [9000, 4000] };
 for (const [name, p] of Object.entries(j.parts)) {
   const pos = Float32Array.from(get("pos", p.pos), (v) => v / 16000), idx = Uint32Array.from(get("idx", p.idx));
-  const [near, far] = LOD[name] || [2600, 700];
+  const [near, far] = LOD[name] || [2600, 1000];
   const s = (t) => (idx.length <= t * 3 ? idx : M.simplify(idx, pos, 3, t * 3, 0.05, [])[0]);
   const a = s(near), b = s(far);
   for (const k of Object.keys(T)) if (p[k]) p[k] = put(get(k, p[k]));

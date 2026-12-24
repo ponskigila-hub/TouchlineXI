@@ -30,3 +30,11 @@ export function lookOf(p, isGk, kit) {
   return { skin, tint, hair, hairColor: hc, beard: [0, 0.38, 0.85][+c[3] || 0], trim: kit.trim, boots: BOOTS[(h >>> 9) % BOOTS.length], scalpSkin: lookSwatch[c[0]], gloves: isGk ? "#e8f7ee" : null, sleeves: isGk ? kit.shirt : null, scale: ((p.h || 181) / 100) / 1.775,
     shape: { afr: { 3: 0.12, 4: 0.5, 5: 0.85 }[c[0]] || 0, asi: c[4] === "e" ? 0.95 : 0, strong: Math.max(0, Math.min(1, (str - 0.62) * 2.6)), slim: Math.max(0, Math.min(1, (0.72 - str) * 2.4)), jaw: r(0) * 0.9, oval: r(1) * 0.8, nose: (r(2) - 0.4) * 0.8, nose2: (r(3) - 0.45) * 0.9 } };
 }
+const mix = (h, to, k) => "#" + rgb(h).map((x, i) => Math.round(x + (to[i] - x) * k).toString(16).padStart(2, "0")).join(""), lin = (x) => ((x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4), rl = (h) => { const [r, g, b] = rgb(h).map(lin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contrast = (a, b) => { const x = rl(a), y = rl(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+/** black or white text, whichever reads best on this colour */
+export const inkOn = (c) => (contrast(c, "#0d1117") >= contrast(c, "#ffffff") ? "#0d1117" : "#ffffff");
+/** the same colour, darkened until it stands out on a light page (or lightened for a dark one) */
+export const mark = (c, dark) => { const bg = dark ? "#0d1720" : "#ffffff", to = dark ? [255, 255, 255] : [13, 17, 23]; let o = c; for (let k = 0; contrast(o, bg) < (dark ? 3.5 : 3.2) && k < 0.9; ) o = mix(c, to, (k += 0.05)); return o; };
+/** sets the two club colours for everything on the page: --h/--a the shirts, --ht/--at text on them, --hm/--am marks on light, --hd/--ad marks on dark */
+export function paint(home, away, hk, el = document.documentElement) { const kits = matchKits(home, away, hk); kits.map(kitColour).forEach((c, i) => { const k = "ha"[i]; for (const [n, v] of [["", c], ["t", inkOn(c)], ["m", mark(c)], ["d", mark(c, true)]]) el.style.setProperty(`--${k}${n}`, v); }); return kits; }

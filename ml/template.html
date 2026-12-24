@@ -1,639 +1,161 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TouchlineXI: Premier League analytics and 3D match simulator</title>
-  <script src="assets/vendor/tailwind-3.4.17.js"></script>
-  <script src="assets/vendor/chart-4.4.1.js"></script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #080d19;
-      color: #f1f5f9;
-      overflow-x: hidden;
-    }
-    .tabular-nums { font-variant-numeric: tabular-nums; }
-    .pitch-surface {
-      background: repeating-linear-gradient(
-        90deg,
-        #0a4f34 0px,
-        #0a4f34 54px,
-        #0d5b3c 54px,
-        #0d5b3c 108px
-      );
-    }
-    .glass-panel {
-      background: linear-gradient(180deg, rgba(17, 25, 44, 0.92) 0%, rgba(12, 18, 33, 0.94) 100%);
-      border: 1px solid rgba(51, 65, 85, 0.65);
-    }
-    input[type="range"] {
-      accent-color: #10b981;
-      height: 5px;
-    }
-    .score-cell {
-      transition: transform 0.14s ease, box-shadow 0.14s ease;
-    }
-    .score-cell:hover {
-      transform: scale(1.05);
-      z-index: 10;
-    }
-  </style>
+  <title>TouchlineXI: Premier League analysis and 3D match simulator</title>
+  <meta name="description" content="Pick two Premier League clubs, change the line-ups and tactics, see what the model expects, and play the match in 3D." />
+  <link rel="stylesheet" href="assets/app.css" />
 </head>
-<body class="min-h-screen">
-  <!-- Toast -->
-  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium shadow-xl border border-emerald-400/40"></div>
+<body>
+  <header class="top">
+    <div class="brand">TouchlineXI</div>
+    <nav aria-label="Main">
+      <button class="top-nav-btn" id="nav-match" data-view="match" aria-current="page">Match</button>
+      <button class="top-nav-btn" id="nav-play" data-view="play">Play in 3D</button>
+      <button class="top-nav-btn" id="nav-draft" data-view="draft">Draft XI</button>
+      <button class="top-nav-btn" id="nav-season" data-view="season">Season</button>
+      <button class="top-nav-btn" id="nav-diagnostics" data-view="diagnostics">The model</button>
+    </nav>
+    <button class="link" id="export-brief-btn">Save match report</button>
+  </header>
 
-  <!-- Full-Viewport 40:60 Split Workbench (md: 5/7 = 41:59, xl: 4/8 = 33:67) -->
-  <div class="min-h-screen w-full grid grid-cols-1 md:grid-cols-10">
-
-    <!-- ==================== LEFT SIDEBAR MENU (~35-40%) ==================== -->
-    <aside class="md:col-span-3 border-b md:border-b-0 md:border-r border-slate-800/90 bg-[#0b1222] flex flex-col justify-between">
-      <div>
-        <!-- Brand Header inside Left Sidebar -->
-        <div class="px-5 py-4 border-b border-slate-800/80 flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/45 flex items-center justify-center text-emerald-400 font-extrabold text-sm shrink-0">
-            XI
-          </div>
-          <div class="min-w-0">
-            <div class="text-base font-extrabold tracking-tight text-white leading-tight">
-              Touchline<span class="text-emerald-400">XI</span>
-            </div>
-            <div class="text-[10px] font-semibold uppercase tracking-widest text-slate-400 truncate">
-              Premier League Analytics Platform
-            </div>
-          </div>
-        </div>
-
-        <div class="p-5 space-y-6">
-          <!-- Matchup Configuration -->
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Matchup Configuration</span>
-              <button id="swap-btn" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
-                ⇄ Swap
-              </button>
-            </div>
-
-            <!-- Home Team Card -->
-            <div class="rounded-xl bg-[#111a2e] border border-slate-700/70 p-3 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <label for="home-select" class="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
-                  <span id="home-dot" class="w-2.5 h-2.5 rounded-full inline-block border border-white/30"></span>
-                  Home Team:
-                </label>
-                <select id="home-formation" aria-label="Home formation" class="bg-slate-900 border border-slate-700 rounded-md px-2 py-0.5 text-[11px] font-bold text-emerald-300 focus:outline-none focus:border-emerald-400">
-                  <option value="4-3-3">4-3-3</option>
-                  <option value="4-2-3-1">4-2-3-1</option>
-                  <option value="3-4-2-1">3-4-2-1</option>
-                  <option value="4-4-2">4-4-2</option>
-                  <option value="3-5-2">3-5-2</option>
-                </select>
-              </div>
-              <select id="home-select" class="w-full bg-slate-950/80 border border-slate-700/80 rounded-lg px-2.5 py-2 text-sm font-bold text-white focus:outline-none focus:border-emerald-400"></select>
-            </div>
-
-            <!-- Away Team Card -->
-            <div class="rounded-xl bg-[#111a2e] border border-slate-700/70 p-3 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <label for="away-select" class="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
-                  <span id="away-dot" class="w-2.5 h-2.5 rounded-full inline-block border border-white/30"></span>
-                  Away Team:
-                </label>
-                <select id="away-formation" aria-label="Away formation" class="bg-slate-900 border border-slate-700 rounded-md px-2 py-0.5 text-[11px] font-bold text-sky-300 focus:outline-none focus:border-sky-400">
-                  <option value="4-2-3-1">4-2-3-1</option>
-                  <option value="4-3-3">4-3-3</option>
-                  <option value="3-4-2-1">3-4-2-1</option>
-                  <option value="4-4-2">4-4-2</option>
-                  <option value="3-5-2">3-5-2</option>
-                </select>
-              </div>
-              <select id="away-select" class="w-full bg-slate-950/80 border border-slate-700/80 rounded-lg px-2.5 py-2 text-sm font-bold text-white focus:outline-none focus:border-sky-400"></select>
-            </div>
-
-            <!-- Metadata Badges & Quick Matchups -->
-            <div class="flex flex-wrap gap-1.5 pt-0.5">
-              <span class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-medium"><span id="meta-mw"></span></span>
-              <span id="elo-diff-pill" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-emerald-300 font-medium tabular-nums">Elo +34</span>
-              <span class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 font-medium"><span id="meta-n"></span></span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-1.5">
-              <button data-preset="Arsenal|Man City" class="preset-btn text-[11px] py-1.5 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 font-semibold transition">ARS vs MCI</button>
-              <button data-preset="Liverpool|Chelsea" class="preset-btn text-[11px] py-1.5 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 font-semibold transition">LIV vs CHE</button>
-              <button data-preset="Brighton|Leeds" class="preset-btn text-[11px] py-1.5 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 font-semibold transition">BHA vs LEE</button>
-              <button data-preset="Tottenham|Man United" class="preset-btn text-[11px] py-1.5 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 font-semibold transition">TOT vs MUN</button>
-            </div>
-          </div>
-
-          <!-- Tactical What-If Sliders -->
-          <div class="border-t border-slate-800/80 pt-5 space-y-4">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Tactical What-If Sliders</span>
-              <div class="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800">
-                <button id="target-home-btn" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500 text-slate-950 transition">Home</button>
-                <button id="target-away-btn" class="px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-400 hover:text-white transition">Away</button>
-              </div>
-            </div>
-
-            <div class="space-y-4">
-              <div>
-                <div class="flex justify-between text-xs mb-1.5">
-                  <span class="font-semibold text-slate-200">Pressing / Shot Tempo</span>
-                  <span id="val-shots" class="font-bold text-emerald-400 tabular-nums">0.0 shots</span>
-                </div>
-                <input id="slider-shots" type="range" min="-4" max="4" step="0.5" value="0" class="w-full" />
-                <div class="text-[11px] text-slate-500 mt-0.5">Low-Block Counter ↔ High-Volume Press</div>
-              </div>
-
-              <div>
-                <div class="flex justify-between text-xs mb-1.5">
-                  <span class="font-semibold text-slate-200">Directness / Finishing</span>
-                  <span id="val-finish" class="font-bold text-emerald-400 tabular-nums">0.00 g/90</span>
-                </div>
-                <input id="slider-finish" type="range" min="-1" max="1" step="0.1" value="0" class="w-full" />
-                <div class="text-[11px] text-slate-500 mt-0.5">Key Striker Out ↔ Clinical Overperformance</div>
-              </div>
-
-              <div>
-                <div class="flex justify-between text-xs mb-1.5">
-                  <span class="font-semibold text-slate-200">Defensive Line Solidity</span>
-                  <span id="val-def" class="font-bold text-emerald-400 tabular-nums">0.0 SOT</span>
-                </div>
-                <input id="slider-def" type="range" min="-2" max="2" step="0.2" value="0" class="w-full" />
-                <div class="text-[11px] text-slate-500 mt-0.5">Compact Block (-2 SOT) ↔ Open (+2 SOT)</div>
-              </div>
-
-              <div>
-                <div class="flex justify-between text-xs mb-1.5">
-                  <span class="font-semibold text-slate-200">Attacking Width / Corners</span>
-                  <span id="val-corners" class="font-bold text-emerald-400 tabular-nums">0.0 cor</span>
-                </div>
-                <input id="slider-corners" type="range" min="-3" max="3" step="0.5" value="0" class="w-full" />
-                <div class="text-[11px] text-slate-500 mt-0.5">Central Progression ↔ Flank &amp; Set-Piece Overloads</div>
-              </div>
-            </div>
-          </div>
-        </div>
+  <!-- the fixture, shown on Match and on Play in 3D -->
+  <div id="fixture">
+    <section class="hero" aria-label="Fixture">
+      <div class="half h" id="half-home">
+        <label class="pick" id="pick-home"><span id="sb-home-name"></span><select id="home-select" aria-label="Home club"></select></label>
+        <p class="meta" id="sb-home-meta"></p>
+        <div class="pct"><span id="prob-home-val"></span><small id="prob-home-txt"></small></div>
+        <canvas id="poster-home" aria-hidden="true"></canvas>
       </div>
-
-      <!-- Bottom Prominent CTA (Exact reference style) -->
-      <div class="p-5 pt-2 space-y-2.5">
-        <button id="reset-sliders-btn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/15 transition">
-          Reset Simulation Baseline
-        </button>
-        <div class="text-center text-[11px] text-slate-500">
-          Data through <span id="meta-date"></span> · <span id="scenario-status" class="text-emerald-400 font-semibold">Baseline Live</span>
-        </div>
+      <div class="half a" id="half-away">
+        <label class="pick" id="pick-away"><span id="sb-away-name"></span><select id="away-select" aria-label="Away club"></select></label>
+        <p class="meta" id="sb-away-meta"></p>
+        <div class="pct"><span id="prob-away-val"></span><small id="prob-away-txt"></small></div>
+        <canvas id="poster-away" aria-hidden="true"></canvas>
       </div>
-    </aside>
-
-    <!-- ==================== RIGHT ANALYTICAL WORKSPACE (~60-65%) ==================== -->
-    <div class="md:col-span-7 flex flex-col min-w-0 bg-[#080d19]">
-      <!-- Top Workspace Bar -->
-      <header class="px-5 lg:px-7 py-3.5 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3 bg-[#090f1d]">
-        <div class="flex items-center gap-2 text-sm font-bold text-white">
-          <span>Match Simulation Lab</span>
-          <span class="text-slate-600">·</span>
-          <span class="text-emerald-400 text-xs sm:text-sm font-semibold">Live Predictive Engine</span>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800" role="tablist">
-            <button id="nav-match" data-view="match" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition bg-emerald-500 text-slate-950">Match Lab</button>
-            <button id="nav-play" data-view="play" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">Play in 3D</button>
-            <button id="nav-draft" data-view="draft" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">Draft XI</button>
-            <button id="nav-season" data-view="season" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">Season Sim</button>
-            <button id="nav-diagnostics" data-view="diagnostics" class="top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">ML Diagnostics</button>
-          </div>
-          <button id="export-brief-btn" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 transition">
-            Export Report
-          </button>
-        </div>
-      </header>
-
-      <main class="flex-1 p-5 lg:p-7 space-y-5">
-        <!-- ==================== VIEW 1: MATCH LAB ==================== -->
-        <section id="view-match" class="space-y-5">
-          <!-- Sub-Tabs + Overlay Selector (Exact reference style) -->
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-2.5">
-            <div class="flex flex-wrap items-center gap-4" role="tablist">
-              <button data-subtab="pitch" class="subtab-btn pb-2 text-xs sm:text-sm font-bold border-b-2 border-emerald-400 text-white transition flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Pitch &amp; Odds
-              </button>
-              <button data-subtab="matrix" class="subtab-btn pb-2 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white transition">
-                Scoreline Matrix
-              </button>
-              <button data-subtab="explain" class="subtab-btn pb-2 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white transition">
-                Explainable ML
-              </button>
-              <button data-subtab="form" class="subtab-btn pb-2 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white transition">
-                Form &amp; H2H
-              </button>
-            </div>
-
-            <div id="pitch-overlay-controls" class="flex flex-wrap items-center gap-2">
-              <span class="hidden lg:inline text-xs text-slate-300">Click a player for his card. Drag, or click a second team-mate, to swap</span>
-              <button id="reset-xi-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300 transition">
-                Reset XI
-              </button>
-              <select id="pitch-overlay" aria-label="Pitch view overlay" class="bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-400">
-                <option value="all">View: Full Pitch &amp; Zones</option>
-                <option value="attack">Overlay: Halfspace Overloads</option>
-                <option value="defense">Overlay: Rest-Defense Block</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Scoreboard Card Directly Above the Pitch -->
-          <div class="glass-panel rounded-2xl px-5 py-4">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-              <!-- Team Names -->
-              <div class="lg:col-span-3 space-y-2.5">
-                <div class="flex items-center gap-2.5">
-                  <span id="sb-home-dot" class="w-3.5 h-3.5 rounded-full shrink-0 border border-white/40"></span>
-                  <div class="min-w-0">
-                    <div id="sb-home-name" class="text-sm sm:text-base font-extrabold text-white leading-tight truncate">ARSENAL</div>
-                    <div id="sb-home-meta" class="text-[11px] text-slate-400 tabular-nums">#1 · Elo 1708</div>
-                  </div>
-                </div>
-                <div class="flex items-center gap-2.5">
-                  <span id="sb-away-dot" class="w-3.5 h-3.5 rounded-full shrink-0 border border-white/40"></span>
-                  <div class="min-w-0">
-                    <div id="sb-away-name" class="text-sm sm:text-base font-extrabold text-white leading-tight truncate">MAN CITY</div>
-                    <div id="sb-away-meta" class="text-[11px] text-slate-400 tabular-nums">#2 · Elo 1674</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Center Probability Bar -->
-              <div class="lg:col-span-6 space-y-2">
-                <div class="flex items-center justify-between text-[11px] uppercase tracking-wider font-semibold text-slate-400">
-                  <span>Win Probability (Multinomial ML)</span>
-                  <span id="sb-delta-badge" class="text-emerald-400">Baseline</span>
-                </div>
-                <div class="w-full h-3 rounded-full overflow-hidden flex bg-slate-800">
-                  <div id="bar-home" class="bg-emerald-500 transition-all duration-300" style="width: 50%"></div>
-                  <div id="bar-draw" class="bg-slate-500 transition-all duration-300" style="width: 25%"></div>
-                  <div id="bar-away" class="bg-sky-500 transition-all duration-300" style="width: 25%"></div>
-                </div>
-                <div class="grid grid-cols-3 text-xs sm:text-sm tabular-nums pt-0.5">
-                  <div>
-                    <span id="prob-home-val" class="font-extrabold text-emerald-400 text-base sm:text-lg">--%</span>
-                    <span class="block text-[11px] text-slate-400">Home</span>
-                  </div>
-                  <div class="text-center">
-                    <span id="prob-draw-val" class="font-extrabold text-slate-200 text-base sm:text-lg">--%</span>
-                    <span class="block text-[11px] text-slate-400">Draw</span>
-                  </div>
-                  <div class="text-right">
-                    <span id="prob-away-val" class="font-extrabold text-sky-400 text-base sm:text-lg">--%</span>
-                    <span class="block text-[11px] text-slate-400">Away</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Right Expected Goals Projection -->
-              <div class="lg:col-span-3 lg:text-right border-t lg:border-t-0 lg:border-l border-slate-800 pt-3 lg:pt-0 lg:pl-5 space-y-1">
-                <div id="xg-readout" class="text-lg sm:text-xl font-extrabold text-white tabular-nums whitespace-nowrap">xG -- – --</div>
-                <div class="text-[11px] text-slate-400">Expected Goals Projection</div>
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-900 border border-slate-700/80 text-[11px] font-semibold text-slate-200 tabular-nums">
-                  <span id="top-score-readout" class="text-emerald-400 font-bold">--</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <button id="play-this-btn" class="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">Play this match in 3D</button>
-
-          <!-- SUB-TAB 1: PITCH & ODDS -->
-          <div id="subtab-pitch" class="space-y-5">
-            <!-- Hero Tactical Pitch -->
-            <div class="rounded-2xl overflow-hidden border border-emerald-400/30 pitch-surface shadow-xl">
-              <div class="p-3 sm:p-4 pb-2">
-                <svg id="tactical-pitch" viewBox="0 0 920 450" class="w-full h-auto block">
-                  <!-- Pitch Lines -->
-                  <rect x="22" y="18" width="876" height="414" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="2" />
-                  <line x1="460" y1="18" x2="460" y2="432" stroke="rgba(255,255,255,0.40)" stroke-width="2" />
-                  <circle cx="460" cy="225" r="60" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="2" />
-                  <circle cx="460" cy="225" r="3.5" fill="rgba(255,255,255,0.7)" />
-                  <!-- Left Box -->
-                  <rect x="22" y="96" width="132" height="258" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="2" />
-                  <rect x="22" y="152" width="52" height="146" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="2" />
-                  <!-- Right Box -->
-                  <rect x="766" y="96" width="132" height="258" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="2" />
-                  <rect x="846" y="152" width="52" height="146" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="2" />
-                  <g id="pitch-zones"></g>
-                  <g id="pitch-nodes"></g>
-                  <g id="pitch-drag-layer" pointer-events="none"></g>
-                </svg>
-              </div>
-              <div id="pitch-footer" class="px-4 py-2 bg-black/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-emerald-100/80"></div>
-            </div>
-
-            <div id="player-card" class="max-w-3xl"></div>
-
-            <!-- 3 Reference-Style Bottom Cards Under Pitch -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <!-- Card 1: Tactical Matchup Balance -->
-              <div class="glass-panel rounded-2xl p-4 space-y-3">
-                <div class="text-xs font-bold text-white">Tactical Matchup Balance</div>
-                <div id="balance-headline" class="flex items-center justify-between text-xs font-bold tabular-nums"></div>
-                <div class="w-full h-2.5 rounded-full overflow-hidden flex bg-slate-800">
-                  <div id="balance-home-bar" class="bg-emerald-500 transition-all duration-300" style="width: 54%"></div>
-                  <div id="balance-away-bar" class="bg-sky-500 flex-1"></div>
-                </div>
-                <div id="balance-mini-stats" class="grid grid-cols-2 gap-2 pt-1 text-[11px] tabular-nums"></div>
-              </div>
-
-              <!-- Card 2: xG Timeline Simulation (Chart.js) -->
-              <div class="glass-panel rounded-2xl p-4 space-y-2">
-                <div class="flex items-center justify-between">
-                  <div class="text-xs font-bold text-white">xG Timeline Simulation</div>
-                  <span id="over25-pill" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-emerald-300 tabular-nums">O2.5: --%</span>
-                </div>
-                <div class="relative h-28">
-                  <canvas id="xg-timeline-chart"></canvas>
-                </div>
-              </div>
-
-              <!-- Card 3: Explainable ML: Key Win Drivers -->
-              <div class="glass-panel rounded-2xl p-4 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <div class="text-xs font-bold text-white">Explainable ML: Key Win Drivers</div>
-                  <button id="jump-explain-btn" class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300">Full →</button>
-                </div>
-                <div id="top-drivers-list" class="space-y-2.5"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- SUB-TAB 2: SCORELINE MATRIX -->
-          <div id="subtab-matrix" class="hidden grid grid-cols-1 xl:grid-cols-12 gap-5">
-            <div class="xl:col-span-7 glass-panel rounded-2xl p-5 space-y-4">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h3 class="text-sm font-bold text-white">5×5 Poisson Exact Scoreline Matrix</h3>
-                  <p id="matrix-subtitle" class="text-xs text-slate-400 mt-0.5">Rows: Home Goals · Columns: Away Goals</p>
-                </div>
-                <span id="btts-readout" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-sky-300 tabular-nums">BTTS: --%</span>
-              </div>
-              <div id="score-matrix" class="overflow-x-auto"></div>
-            </div>
-
-            <div class="xl:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
-              <div>
-                <h3 class="text-sm font-bold text-white">Goal Expectancy Distribution</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Poisson probability of 0 to 4 goals per club</p>
-              </div>
-              <div class="relative h-72">
-                <canvas id="goal-dist-chart"></canvas>
-              </div>
-            </div>
-          </div>
-
-          <!-- SUB-TAB 3: EXPLAINABLE ML -->
-          <div id="subtab-explain" class="hidden grid grid-cols-1 xl:grid-cols-12 gap-5">
-            <div class="xl:col-span-7 glass-panel rounded-2xl p-5 space-y-4">
-              <div>
-                <h3 class="text-sm font-bold text-white">Full Feature Attribution (Home vs Away Log-Odds)</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Emerald bars favor Home · Sky-blue bars favor Away</p>
-              </div>
-              <div class="relative h-80">
-                <canvas id="attr-chart"></canvas>
-              </div>
-            </div>
-
-            <div class="xl:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
-              <div>
-                <h3 class="text-sm font-bold text-white">2026/27 Per-90 Tactical Profile</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Season averages per match</p>
-              </div>
-              <div class="relative h-80">
-                <canvas id="compare-chart"></canvas>
-              </div>
-            </div>
-          </div>
-
-          <!-- SUB-TAB 4: FORM & H2H -->
-          <div id="subtab-form" class="hidden grid grid-cols-1 xl:grid-cols-12 gap-5">
-            <div class="xl:col-span-7 glass-panel rounded-2xl p-5 space-y-4">
-              <div>
-                <h3 class="text-sm font-bold text-white">Recent 5-Match Results &amp; xG</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Chronological match log from 2026/27 Premier League</p>
-              </div>
-              <div id="form-strip" class="space-y-4"></div>
-            </div>
-
-            <div class="xl:col-span-5 glass-panel rounded-2xl p-5 space-y-4">
-              <div>
-                <h3 class="text-sm font-bold text-white">Premier League Head-to-Head (23/24–26/27)</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Historical league meetings in dataset</p>
-              </div>
-              <div id="h2h-list" class="space-y-2 text-xs sm:text-sm"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- ==================== VIEW: PLAY IN 3D ==================== -->
-        <section id="view-play" class="hidden space-y-5">
-          <div id="play-setup" class="glass-panel rounded-2xl p-5 space-y-4">
-            <div>
-              <h2 id="play-title" class="text-xl font-extrabold text-white"></h2>
-              <p id="play-sub" class="text-sm text-slate-300 mt-1"></p>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-              <label class="space-y-1.5 text-slate-300">How do you want to play?
-                <select id="play-side" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-semibold text-white"></select></label>
-              <label class="space-y-1.5 text-slate-300">Match length
-                <select id="play-min" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-semibold text-white"><option value="4">Short, 4 minutes</option><option value="6" selected>Normal, 6 minutes</option><option value="10">Long, 10 minutes</option></select></label>
-              <label class="space-y-1.5 text-slate-300">Kick-off
-                <select id="play-time" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-semibold text-white"><option value="day">Afternoon</option><option value="night">Night</option></select></label>
-            </div>
-            <button id="play-go" class="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">Kick off</button>
-          </div>
-          <div id="play-stage"></div>
-          <div id="play-report"></div>
-        </section>
-
-        <!-- ==================== VIEW: DRAFT XI ==================== -->
-        <section id="view-draft" class="hidden"></section>
-
-        <!-- ==================== VIEW 2: SEASON SIMULATOR ==================== -->
-        <section id="view-season" class="hidden space-y-5">
-          <div class="glass-panel rounded-2xl p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 class="text-lg font-extrabold text-white">2026/27 Rest-of-Season Monte Carlo Simulator</h2>
-                <p class="text-xs text-slate-400">Simulates the remaining fixtures with the trained match model</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <select id="sim-team-select" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-white"></select>
-                <button id="run-sim-btn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm transition">
-                  Run 1,000 Simulations
-                </button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-              <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
-                <div class="text-[11px] text-slate-400 font-semibold">Current Pts</div>
-                <div id="sim-cur-pts" class="text-2xl font-extrabold text-white tabular-nums mt-0.5">--</div>
-              </div>
-              <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
-                <div class="text-[11px] text-slate-400 font-semibold">Projected Final</div>
-                <div id="sim-proj-pts" class="text-2xl font-extrabold text-emerald-400 tabular-nums mt-0.5">--</div>
-                <div id="sim-range-pts" class="text-[11px] text-slate-400 tabular-nums">P10–P90: --</div>
-              </div>
-              <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
-                <div class="text-[11px] text-slate-400 font-semibold">Title Pace (78+)</div>
-                <div id="sim-title-pct" class="text-2xl font-extrabold text-amber-400 tabular-nums mt-0.5">--%</div>
-              </div>
-              <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
-                <div class="text-[11px] text-slate-400 font-semibold">Top 4 (68+)</div>
-                <div id="sim-top4-pct" class="text-2xl font-extrabold text-sky-400 tabular-nums mt-0.5">--%</div>
-              </div>
-              <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
-                <div class="text-[11px] text-slate-400 font-semibold">Relegation (&lt;38)</div>
-                <div id="sim-rel-pct" class="text-2xl font-extrabold text-rose-400 tabular-nums mt-0.5">--%</div>
-              </div>
-            </div>
-
-            <div class="relative h-72">
-              <canvas id="sim-chart"></canvas>
-            </div>
-          </div>
-
-          <div class="glass-panel rounded-2xl p-5 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-bold text-white">2026/27 Premier League Table &amp; Elo Ratings</h3>
-                <p class="text-xs text-slate-400">Click any club row to simulate its remaining season</p>
-              </div>
-              <button id="export-csv-btn" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
-                Download CSV
-              </button>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs sm:text-sm border-collapse">
-                <thead>
-                  <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
-                    <th class="py-2 px-2">#</th>
-                    <th class="py-2 px-2">Club</th>
-                    <th class="py-2 px-2 text-right">GP</th>
-                    <th class="py-2 px-2 text-right">W-D-L</th>
-                    <th class="py-2 px-2 text-right">GD</th>
-                    <th class="py-2 px-2 text-right">Pts</th>
-                    <th class="py-2 px-2 text-right">xG/90</th>
-                    <th class="py-2 px-2 text-right">xGA/90</th>
-                    <th class="py-2 px-2 text-right">Elo</th>
-                  </tr>
-                </thead>
-                <tbody id="standings-body" class="divide-y divide-slate-800/60 tabular-nums"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- ==================== VIEW 3: ML DIAGNOSTICS ==================== -->
-        <section id="view-diagnostics" class="hidden space-y-5">
-          <div class="glass-panel rounded-2xl p-5 space-y-4">
-            <div>
-              <h2 class="text-lg font-extrabold text-white">Chronological Holdout Validation (2026/27 Season)</h2>
-              <p class="text-xs text-slate-400"><span id="meta-train"></span></p>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs sm:text-sm border-collapse">
-                <thead>
-                  <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
-                    <th class="py-2.5 px-3">Model</th>
-                    <th class="py-2.5 px-3 text-right">Accuracy</th>
-                    <th class="py-2.5 px-3 text-right">Log-Loss ↓</th>
-                    <th class="py-2.5 px-3 text-right">Brier ↓</th>
-                    <th class="py-2.5 px-3 text-right">Macro F1 ↑</th>
-                  </tr>
-                </thead>
-                <tbody id="diag-metrics-body" class="divide-y divide-slate-800/70 tabular-nums"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
-            <div class="xl:col-span-5 glass-panel rounded-2xl p-5 space-y-3">
-              <div>
-                <h3 class="text-sm font-bold text-white">Holdout Confusion Matrix</h3>
-                <p class="text-xs text-slate-400">Rows: Actual · Columns: Predicted</p>
-              </div>
-              <div id="confusion-matrix-box"></div>
-              <p class="text-xs text-slate-400 leading-relaxed pt-1">
-                <span id="meta-draws"></span>
-              </p>
-            </div>
-
-            <div class="xl:col-span-7 glass-panel rounded-2xl p-5 space-y-3">
-              <div>
-                <h3 class="text-sm font-bold text-white">Learned Production Model Weights (Standardized)</h3>
-                <p class="text-xs text-slate-400">L2-regularized Multinomial Logistic Regression coefficients</p>
-              </div>
-              <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs sm:text-sm border-collapse">
-                  <thead>
-                    <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
-                      <th class="py-2 px-2.5">Feature</th>
-                      <th class="py-2 px-2.5 text-right text-emerald-400">Home Win</th>
-                      <th class="py-2 px-2.5 text-right text-slate-300">Draw</th>
-                      <th class="py-2 px-2.5 text-right text-sky-400">Away Win</th>
-                    </tr>
-                  </thead>
-                  <tbody id="weights-body" class="divide-y divide-slate-800/60 tabular-nums"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
+      <button class="swap" id="swap-btn" aria-label="Swap home and away" title="Swap home and away">⇄</button>
+      <div class="seam" id="seam"><b id="prob-draw-val"></b><span>draw</span></div>
+    </section>
+    <div class="under" id="under">
+      <dl><div><dt>Expected goals</dt><dd id="xg-readout"></dd></div><div><dt>Most likely score</dt><dd id="top-score-readout"></dd></div></dl>
+      <p id="scenario-status"></p>
+      <button class="btn big" id="play-this-btn">Play this match</button>
     </div>
   </div>
+
+  <main>
+    <!-- ==================== MATCH ==================== -->
+    <section id="view-match">
+      <div class="tabs" role="tablist" aria-label="Match analysis">
+        <button role="tab" class="subtab-btn" data-subtab="pitch" aria-selected="true">Line-ups</button>
+        <button role="tab" class="subtab-btn" data-subtab="tactics">Tactics</button>
+        <button role="tab" class="subtab-btn" data-subtab="explain">Why</button>
+        <button role="tab" class="subtab-btn" data-subtab="matrix">Scores</button>
+        <button role="tab" class="subtab-btn" data-subtab="form">Form</button>
+      </div>
+
+      <div id="subtab-pitch" class="stack">
+        <div class="bar2">
+          <label class="field"><span id="hf-label"></span><select id="home-formation"></select></label>
+          <p class="note" style="flex:1 1 280px;text-align:center;margin:auto">Click a player to see everything about him. Drag him onto a team-mate to swap their places. <button class="link" id="reset-xi-btn">Reset line-ups</button></p>
+          <label class="field"><span id="af-label"></span><select id="away-formation"></select></label>
+        </div>
+        <div class="pitchbox"><div class="scroll">
+          <svg id="tactical-pitch" viewBox="0 0 920 450" role="group" aria-label="Line-ups on the pitch">
+            <g class="ln"><rect x="22" y="18" width="876" height="414" /><path d="M460 18V432" /><circle cx="460" cy="225" r="60" /><rect x="22" y="96" width="132" height="258" /><rect x="22" y="180" width="46" height="90" /><rect x="766" y="96" width="132" height="258" /><rect x="852" y="180" width="46" height="90" /></g>
+            <g id="pitch-nodes"></g><g id="pitch-drag-layer" pointer-events="none"></g>
+          </svg>
+        </div></div>
+        <div id="pitch-footer" class="fits"></div>
+      </div>
+
+      <div id="subtab-tactics" class="hidden">
+        <div class="tac">
+          <div class="bar2"><div><h2>Try a different plan</h2><p class="lead">Move a slider and watch the percentages at the top change. The 3D match uses the same plan.</p></div>
+            <div class="segs" role="group" aria-label="Which team"><button id="target-home-btn" aria-pressed="true"></button><button id="target-away-btn" aria-pressed="false"></button></div></div>
+          <label><span class="n">Pressing <output id="val-shots"></output></span><input id="slider-shots" type="range" min="-4" max="4" step="0.5" value="0" /><span class="e"><span>Sit back and counter</span><span>Press high, shoot more</span></span></label>
+          <label><span class="n">Finishing <output id="val-finish"></output></span><input id="slider-finish" type="range" min="-1" max="1" step="0.1" value="0" /><span class="e"><span>Main striker missing</span><span>Taking every chance</span></span></label>
+          <label><span class="n">Defensive line <output id="val-def"></output></span><input id="slider-def" type="range" min="-2" max="2" step="0.2" value="0" /><span class="e"><span>Deep and compact</span><span>High and open</span></span></label>
+          <label><span class="n">Width <output id="val-corners"></output></span><input id="slider-corners" type="range" min="-3" max="3" step="0.5" value="0" /><span class="e"><span>Through the middle</span><span>Down the wings</span></span></label>
+          <div><button class="btn quiet" id="reset-sliders-btn">Back to normal</button></div>
+        </div>
+      </div>
+
+      <div id="subtab-explain" class="hidden split">
+        <div><h2>What decides it</h2><p class="note" style="margin:12px 0 22px">A longer bar pushes the prediction harder towards that club.</p><div class="why" id="attr-chart"></div></div>
+        <div><h3>This season, per match</h3><p class="note">League matches in 2026/27.</p><div class="duo" id="compare-chart"></div></div>
+      </div>
+
+      <div id="subtab-matrix" class="hidden split">
+        <div><h2>Every score</h2><p class="note" style="margin:12px 0 18px">The chance of each exact score. Darker is more likely, and the outlined one is the most likely.</p><div class="scr" id="score-matrix"></div></div>
+        <div><h3>How many goals each club scores</h3><p class="note">From the expected goals.</p><div class="goals" id="goal-dist-chart"></div><dl class="nums" style="margin-top:34px"><div><dt>3 goals or more</dt><dd id="over25-pill"></dd></div><div><dt>Both score</dt><dd id="btts-readout"></dd></div></dl></div>
+      </div>
+
+      <div id="subtab-form" class="hidden split">
+        <div id="form-strip" class="stack"></div>
+        <div><h3>Against each other</h3><p class="note">Premier League meetings since 2023/24.</p><div id="h2h-list"></div></div>
+      </div>
+    </section>
+
+    <!-- ==================== PLAY IN 3D ==================== -->
+    <section id="view-play" class="hidden">
+      <div id="play-setup" class="setup">
+        <label class="field">How do you want to play?<select id="play-side"></select></label>
+        <label class="field">Match length<select id="play-min"><option value="4">Short, 4 minutes</option><option value="6" selected>Normal, 6 minutes</option><option value="10">Long, 10 minutes</option></select></label>
+        <label class="field">Kick-off<select id="play-time"><option value="day">Afternoon</option><option value="night">Night</option></select></label>
+        <label id="play-level-box" class="field hidden">Difficulty<select id="play-level"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></label>
+        <button id="play-go" class="btn big">Kick off</button>
+      </div>
+      <div id="play-stage"></div>
+      <div id="play-report"></div>
+    </section>
+
+    <!-- ==================== DRAFT XI ==================== -->
+    <section id="view-draft" class="hidden"></section>
+
+    <!-- ==================== SEASON ==================== -->
+    <section id="view-season" class="hidden">
+      <div class="bar2" style="padding-top:26px"><div><h2>How will it end?</h2><p class="lead">The rest of the season played <span id="sim-n"></span> times, using the fixtures that are left. Choose a club, here or in the table.</p></div>
+        <div class="setup"><label class="field">Club<select id="sim-team-select"></select></label><button class="btn" id="run-sim-btn">Run it again</button></div></div>
+      <dl class="nums">
+        <div><dt>Points now</dt><dd id="sim-cur-pts"></dd></div>
+        <div><dt>Expected at the end</dt><dd id="sim-proj-pts"></dd><small id="sim-range-pts"></small></div>
+        <div><dt>Champions</dt><dd id="sim-title-pct"></dd></div>
+        <div><dt>Top four</dt><dd id="sim-top4-pct"></dd></div>
+        <div><dt>Relegated</dt><dd id="sim-rel-pct"></dd></div>
+      </dl>
+      <div><h3 id="sim-h"></h3><p class="note">Taller column: the result came up more often.</p><div class="cols" id="sim-chart"></div><div class="colx" id="sim-x"></div></div>
+      <div><div class="bar2"><h3>League table</h3><button class="link" id="export-csv-btn">Download as CSV</button></div>
+        <div class="scr"><table class="t"><thead><tr><th class="l">#</th><th class="l">Club</th><th>Played</th><th>W-D-L</th><th>Goal diff.</th><th>Points</th><th>xG</th><th>xG against</th><th>Expected points</th><th>Champions</th><th>Top four</th><th>Relegated</th></tr></thead><tbody id="standings-body"></tbody></table></div>
+        <p class="note" style="margin-top:12px">xG: expected goals per match, the number of goals an average team would score from the same chances.</p></div>
+    </section>
+
+    <!-- ==================== THE MODEL ==================== -->
+    <section id="view-diagnostics" class="hidden">
+      <div style="padding-top:26px"><h2>Can you trust it?</h2><p class="lead" id="meta-train"></p></div>
+      <div class="split">
+        <div><h3>Compared with simpler methods</h3><p class="note">Accuracy: how often the most likely result happened. Log-loss and Brier check the percentages themselves, and lower is better.</p><div class="scr"><table class="t"><thead><tr><th class="l">Method</th><th>Accuracy</th><th>Log-loss</th><th>Brier</th><th>Macro F1</th></tr></thead><tbody id="diag-metrics-body"></tbody></table></div></div>
+        <div><h3>What it said, and what happened</h3><p class="note" id="meta-draws"></p><div id="confusion-matrix-box"></div></div>
+      </div>
+      <div><h3>What it looks at</h3><p class="note">Weights of the multinomial logistic regression. Above zero makes that result more likely, below zero less likely.</p><div class="scr"><table class="t"><thead><tr><th class="l">Difference between the clubs</th><th>Home win</th><th>Draw</th><th>Away win</th></tr></thead><tbody id="weights-body"></tbody></table></div></div>
+    </section>
+  </main>
+  <div id="toast" class="toast hidden" role="status"></div>
 
   <script>
     window.MODEL_DATA = __MODEL_BUNDLE_JSON__;
   </script>
   <script src="assets/players.js"></script>
   <script src="assets/match3d.js"></script>
-
   <script>
     (function () {
-      const DATA = window.MODEL_DATA;
-      const TEAMS = DATA.teams;
-      const ORDER = DATA.standings_order;
-      const MODEL = DATA.model;
-      const FEAT_NAMES = DATA.meta.feature_names;
-      const FEAT_LABELS = DATA.meta.feature_labels;
-
-      const CLUB_COLORS = {
-        "Arsenal": "#EF0107",
-        "Aston Villa": "#670E36",
-        "Bournemouth": "#DA291C",
-        "Brentford": "#E30613",
-        "Brighton": "#0057B8",
-        "Chelsea": "#034694",
-        "Coventry": "#27A9E1",
-        "Crystal Palace": "#1B458F",
-        "Everton": "#003399",
-        "Fulham": "#CBD5E1",
-        "Hull": "#F5A12D",
-        "Ipswich": "#0055A5",
-        "Leeds": "#FACC15",
-        "Liverpool": "#C8102E",
-        "Man City": "#38BDF8",
-        "Man United": "#DA291C",
-        "Newcastle": "#94A3B8",
-        "Nott'm Forest": "#DD0000",
-        "Sunderland": "#EB172B",
-        "Tottenham": "#E2E8F0"
-      };
-
+      const DATA = window.MODEL_DATA, TEAMS = DATA.teams, ORDER = DATA.standings_order, MODEL = DATA.model, FEAT_NAMES = DATA.meta.feature_names;
+      const $ = (id) => document.getElementById(id), esc = TXI.esc, pct = (x, d = 0) => (x > 0 && x < 0.005 && !d ? "<1%" : (x * 100).toFixed(d) + "%");
+      const shirt = (club) => TXI.kitColour(TXI.clubKit(club));
+      // plain names for what the model looks at
+      const FEAT_LABELS = { elo_diff: "Team strength (Elo)", ppg_5_diff: "Points in the last 5", gf_5_diff: "Goals scored, last 5", ga_5_diff: "Goals conceded, last 5", sot_5_diff: "Shots on target, last 5", sot_conc_5_diff: "Shots on target allowed", shots_5_diff: "Shots, last 5", corners_5_diff: "Corners, last 5", fouls_5_diff: "Fouls, last 5", venue_ppg_diff: "Home form against away form" };
       const FORMATIONS = TXI.FORMATIONS; // shared with the 3D match, see match3d/src/squad.js
 
       // Positional Suitability Matrix: naturalPos -> slotCategory -> effectiveness multiplier
@@ -647,25 +169,17 @@
       const state = {
         view: "match",
         subtab: "pitch",
-        overlay: "all",
         home: "Arsenal",
         away: "Man City",
         homeFormation: "4-3-3",
         awayFormation: "4-2-3-1",
         homeLineup: [],
         awayLineup: [],
-        selectedSlot: null, // { side: 'home'|'away', idx: number } for click-to-swap
         drag: null,         // { side, idx, startX, startY, curX, curY, moved, hoverIdx }
         adjustTarget: "home",
         sliders: { shots: 0, finish: 0, def: 0, corners: 0 },
         simTeam: "Arsenal"
       };
-
-      let xgTimelineChart = null;
-      let attrChart = null;
-      let compareChart = null;
-      let goalDistChart = null;
-      let simChart = null;
 
       // The real starting XI, each player in the slot that suits him best. p.fc carries foot, attributes and play styles.
       function buildDefaultLineup(teamName, formation) {
@@ -677,7 +191,6 @@
       function syncLineups(resetHome, resetAway) {
         if (resetHome || !state.homeLineup.length) state.homeLineup = buildDefaultLineup(state.home, state.homeFormation);
         if (resetAway || !state.awayLineup.length) state.awayLineup = buildDefaultLineup(state.away, state.awayFormation);
-        state.selectedSlot = null;
       }
 
       function evalLineupStrength(lineup, formationName) {
@@ -863,7 +376,6 @@
 
         const contribs = z.map((zv, i) => ({
           key: FEAT_NAMES[i],
-          label: FEAT_LABELS[FEAT_NAMES[i]],
           value: (MODEL.clf_coef[0][i] - MODEL.clf_coef[2][i]) * zv
         }));
 
@@ -900,838 +412,158 @@
         updateMatchLab();
       }
 
-      function renderDragGhost() {
-        const layer = document.getElementById("pitch-drag-layer");
-        if (!state.drag || !state.drag.moved) {
-          layer.innerHTML = "";
-          return;
-        }
-        const { side, idx, curX, curY, hoverIdx } = state.drag;
-        const arr = side === "home" ? state.homeLineup : state.awayLineup;
-        const p = arr[idx];
-        const color = CLUB_COLORS[side === "home" ? state.home : state.away] || "#10b981";
-        const coords = getSlotCoords(side);
-        let markup = "";
-        if (hoverIdx !== null && hoverIdx !== idx) {
-          const [hx, hy] = coords[hoverIdx];
-          markup += `<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="25" fill="rgba(16,185,129,0.22)" stroke="#34d399" stroke-width="2.5" stroke-dasharray="4 3"></circle>`;
-        }
-        markup += `
-          <g opacity="0.92">
-            <circle cx="${curX.toFixed(1)}" cy="${curY.toFixed(1)}" r="20" fill="${color}" stroke="#fbbf24" stroke-width="3"></circle>
-            <text x="${curX.toFixed(1)}" y="${(curY + 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff">${p ? p.pos : ''}</text>
-            <text x="${curX.toFixed(1)}" y="${(curY + 32).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#fef08a">${p ? p.name : ''}</text>
-          </g>`;
-        layer.innerHTML = markup;
+      // ==================== THE FIXTURE AT THE TOP ====================
+      let kits = [], posterKey = "";
+      function renderFixture(f, m) { // f: the clubs and line-ups on show, m: extra text for a Premier League match
+        kits = TXI.paint(f.clubs[0], f.clubs[1]); const pr = f.probs || TXI.liveOdds(f.lam, [0, 0], 0), split = Math.max(36, Math.min(64, 50 + (pr[0] - pr[2]) * 32));
+        $("half-home").style.flexBasis = split + "%"; $("half-away").style.flexBasis = 100 - split + "%"; $("half-home").style.flexGrow = $("half-away").style.flexGrow = 0; $("seam").style.left = $("swap-btn").style.left = split + "%";
+        ["home", "away"].forEach((s, i) => { $(`sb-${s}-name`).textContent = f.clubs[i]; $(`pick-${s}`).style.setProperty("--n", Math.max(4, ...f.clubs[i].split(" ").map((w) => w.length))); $(`pick-${s}`).classList.toggle("fixed", !!f.fixed); $(`${s}-select`).disabled = !!f.fixed; $(`sb-${s}-meta`).textContent = m ? m[i] : ""; $(`prob-${s}-val`).textContent = pct(pr[i * 2]); $(`prob-${s}-txt`).textContent = `${f.clubs[i]} win`; });
+        $("swap-btn").hidden = !!f.fixed; $("prob-draw-val").textContent = pct(pr[1]); $("xg-readout").textContent = `${f.lam[0].toFixed(2)} v ${f.lam[1].toFixed(2)}`;
+        const g = scoreGrid(...f.lam); $("top-score-readout").textContent = `${g.best.h}-${g.best.a}, ${pct(g.best.p)}`;
+        const star = f.lineups.map((l, i) => l.map((p, k) => ({ p, num: TXI.SHIRT[FORMATIONS[f.formations[i]].labels[k]] })).filter((x) => x.p.pos !== "GK").sort((a, b) => b.p.ovr - a.p.ovr)[0]), key = star.map((x) => x.p.id).join() + f.clubs.join();
+        if (key !== posterKey && innerWidth > 760) { posterKey = key; const go = () => TXI.poster(["home", "away"].map((s, i) => ({ canvas: $(`poster-${s}`), p: star[i].p, num: star[i].num, kit: kits[i] }))); clearTimeout(renderFixture.t); renderFixture.t = setTimeout(go, 350); }
       }
+      function scoreGrid(lh, la) { const grid = []; let best = { p: 0 }, over = 0, both = 0; for (let h = 0; h <= 8; h++) { grid.push([]); for (let a = 0; a <= 8; a++) { const p = poissonPmf(h, lh) * poissonPmf(a, la); grid[h].push(p); if (p > best.p) best = { h, a, p }; if (h + a > 2) over += p; if (h && a) both += p; } } return { grid, best, over, both }; }
 
+      // ==================== LINE-UPS ====================
+      const SHIRT_PATH = "M-8-15Q0-11 8-15L21-9 17 1 12-1V16H-12V-1L-17 1-21-9Z";
+      const shirtSvg = (x, y, side, p, extra = "") => { const k = kits[side], gk = p.fc.pos === "GK", c = gk ? "#ffd23c" : k.shirt, t = gk ? "#0d1117" : k.trim; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${extra}<path class="sh" d="${SHIRT_PATH}" fill="${c}" stroke="${t}" stroke-width="2" stroke-linejoin="round"/>${k.pattern && !gk ? `<path d="M-6-11V16M6-11V16" stroke="${t}" stroke-width="5"/><rect x="-10" y="-7" width="20" height="15" rx="2" fill="${c}"/>` : ""}<text class="rt" y="5.5" fill="${TXI.inkOn(c)}">${p.fc.ovr}</text>`; };
       function renderPitch() {
-        const zonesEl = document.getElementById("pitch-zones");
-        const nodesEl = document.getElementById("pitch-nodes");
-        const hColor = CLUB_COLORS[state.home] || "#10b981";
-        const aColor = CLUB_COLORS[state.away] || "#38bdf8";
-        const hForm = FORMATIONS[state.homeFormation];
-        const aForm = FORMATIONS[state.awayFormation];
-        const hPts = getSlotCoords("home");
-        const aPts = getSlotCoords("away");
-
-        let zMarkup = "";
-        if (state.overlay === "attack" || state.overlay === "all") {
-          zMarkup += `
-            <ellipse cx="620" cy="110" rx="115" ry="52" fill="rgba(16,185,129,0.14)" stroke="rgba(167,243,208,0.28)" stroke-width="1.2" />
-            <text x="535" y="148" font-size="10.5" font-weight="700" fill="rgba(226,232,240,0.75)">Halfspace Overload</text>
-          `;
-        }
-        if (state.overlay === "defense" || state.overlay === "all") {
-          zMarkup += `
-            <ellipse cx="340" cy="310" rx="125" ry="56" fill="rgba(56,189,248,0.11)" stroke="rgba(186,230,253,0.24)" stroke-width="1.2" />
-            <text x="520" y="316" font-size="10.5" font-weight="700" fill="rgba(226,232,240,0.72)">High Rest-Defense Zone</text>
-          `;
-        }
-        hForm.links.forEach(([i, j]) => {
-          zMarkup += `<line x1="${hPts[i][0].toFixed(1)}" y1="${hPts[i][1].toFixed(1)}" x2="${hPts[j][0].toFixed(1)}" y2="${hPts[j][1].toFixed(1)}" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" />`;
+        const node = (side, i, [x, y], form, p) => { const slot = form.labels[i], fit = (FIT_MATRIX[p.pos] && FIT_MATRIX[p.pos][form.cats[i]]) || 0.5; return `<g class="node player-node" data-side="${side ? "away" : "home"}" data-idx="${i}" tabindex="0" role="button" aria-label="${esc(p.fc.full)}, ${slot}, rating ${p.fc.ovr}">${shirtSvg(x, y, side, p)}${fit < 0.6 ? `<circle class="bad" cx="17" cy="-15" r="8"/><text class="rt" x="17" y="-10.6" fill="#fff">!</text>` : ""}<text class="nm" y="31">${esc(p.fc.name)}</text><text class="ps" y="43">${slot}</text></g></g>`; };
+        $("pitch-nodes").innerHTML = ["home", "away"].map((s, k) => { const form = FORMATIONS[state[s + "Formation"]], pts = getSlotCoords(s); return state[s + "Lineup"].map((p, i) => node(k, i, pts[i], form, p)).join(""); }).join("");
+        $("pitch-nodes").querySelectorAll(".player-node").forEach((g) => {
+          const side = g.dataset.side, idx = +g.dataset.idx;
+          g.addEventListener("pointerdown", (e) => { if (e.button) return; e.preventDefault(); const pt = getSvgPoint(e); state.drag = { side, idx, startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y, moved: false, hoverIdx: null }; });
+          g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showPlayer(side, idx); } });
         });
-        aForm.links.forEach(([i, j]) => {
-          zMarkup += `<line x1="${aPts[i][0].toFixed(1)}" y1="${aPts[i][1].toFixed(1)}" x2="${aPts[j][0].toFixed(1)}" y2="${aPts[j][1].toFixed(1)}" stroke="rgba(125,211,252,0.24)" stroke-width="1.5" />`;
-        });
-        zonesEl.innerHTML = zMarkup;
-
-        const isLight = (c) => c === "#CBD5E1" || c === "#FACC15" || c === "#E2E8F0";
-
-        const renderSideNodes = (side, pts, form, lineup, color) => {
-          let out = "";
-          pts.forEach(([cx, cy], idx) => {
-            const p = lineup[idx] || { name: form.labels[idx], pos: form.cats[idx] };
-            const slotCat = form.cats[idx];
-            const fit = (FIT_MATRIX[p.pos] && FIT_MATRIX[p.pos][slotCat]) || 0.5;
-            const isSel = state.selectedSlot && state.selectedSlot.side === side && state.selectedSlot.idx === idx;
-            const stroke = isSel ? "#fbbf24" : fit < 0.6 ? "#f43f5e" : fit < 0.95 ? "#f59e0b" : "#ffffff";
-            const sw = isSel || fit < 0.6 ? 3 : 2;
-            const shortName = p.name.length > 11 ? p.name.slice(0, 10) + "…" : p.name;
-
-            out += `
-              <g class="player-node" data-side="${side}" data-idx="${idx}" style="cursor:grab;">
-                ${isSel ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 3"></circle>` : ''}
-                ${fit < 0.6 ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="22" fill="rgba(244,63,94,0.25)" stroke="#f43f5e" stroke-width="1.5"></circle>` : ''}
-                <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="16.5" fill="${color}" stroke="${stroke}" stroke-width="${sw}" fill-opacity="0.96"></circle>
-                <text x="${cx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${isLight(color) ? '#0f172a' : '#ffffff'}" pointer-events="none">${form.labels[idx]}</text>
-                ${fit < 0.6 ? `<circle cx="${(cx + 13).toFixed(1)}" cy="${(cy - 13).toFixed(1)}" r="7" fill="#f43f5e"></circle><text x="${(cx + 13).toFixed(1)}" y="${(cy - 9.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#ffffff" pointer-events="none">!</text>` : ''}
-                <rect x="${(cx - 34).toFixed(1)}" y="${(cy + 19).toFixed(1)}" width="68" height="14" rx="4" fill="rgba(7,12,23,0.78)" pointer-events="none"></rect>
-                <text x="${cx.toFixed(1)}" y="${(cy + 29).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${fit < 0.6 ? '#fda4af' : '#f1f5f9'}" pointer-events="none">${shortName}</text>
-              </g>`;
-          });
-          return out;
-        };
-
-        nodesEl.innerHTML =
-          renderSideNodes("home", hPts, hForm, state.homeLineup, hColor) +
-          renderSideNodes("away", aPts, aForm, state.awayLineup, aColor);
-
-        // Attach Pointer Drag + Click-to-Swap Listeners
-        nodesEl.querySelectorAll(".player-node").forEach((g) => {
-          g.addEventListener("pointerdown", (e) => {
-            e.preventDefault();
-            const side = g.getAttribute("data-side");
-            const idx = parseInt(g.getAttribute("data-idx"), 10);
-            const pt = getSvgPoint(e);
-            state.drag = { side, idx, startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y, moved: false, hoverIdx: null };
-          });
-        });
-
-        const hEval = evalLineupStrength(state.homeLineup, state.homeFormation);
-        const aEval = evalLineupStrength(state.awayLineup, state.awayFormation);
-        const fmtFit = (name, form, ev) => {
-          const pct = Math.round(ev.avgFit * 100);
-          const warn = ev.oop.length ? ` · <span class="text-rose-300 font-bold">${ev.oop.map((o) => `${o.name} @ ${o.slot}`).join(", ")}</span>` : "";
-          return `<span>${name.toUpperCase()} (${form}) · Fit <span class="${pct < 90 ? 'text-amber-300' : 'text-emerald-300'} font-bold">${pct}%</span>${warn}</span>`;
-        };
-        document.getElementById("pitch-footer").innerHTML =
-          fmtFit(state.home, state.homeFormation, hEval) + fmtFit(state.away, state.awayFormation, aEval);
+        $("pitch-footer").innerHTML = ["home", "away"].map((s) => { const ev = evalLineupStrength(state[s + "Lineup"], state[s + "Formation"]); return ev.oop.length ? `<span class="w">${esc(state[s])}: ${ev.oop.map((o) => `${esc(o.name)} is out of position (${o.slot})`).join(", ")}</span>` : `<span><b>${esc(state[s])}</b>: everyone is in a position that suits him</span>`; }).join("");
       }
-
-      // Global SVG pointer move/up handlers (bound once in init)
+      function showPlayer(side, idx) {
+        const row = (s, k) => state[s + "Lineup"].map((p, i) => { const slot = FORMATIONS[state[s + "Formation"]].labels[i]; return { p: p.fc, slot, num: TXI.SHIRT[slot], kit: kits[k], side: k }; });
+        TXI.showPlayer({ list: [...row("home", 0), ...row("away", 1)], i: (side === "home" ? 0 : 11) + idx, onSwap: (i, j) => swapTeammates(i < 11 ? "home" : "away", i % 11, j % 11), onLook: () => { posterKey = ""; } });
+      }
+      function renderDragGhost() {
+        const d = state.drag, layer = $("pitch-drag-layer"); if (!d || !d.moved) { layer.innerHTML = ""; return; }
+        const k = d.side === "home" ? 0 : 1, p = state[d.side + "Lineup"][d.idx], to = d.hoverIdx !== null && d.hoverIdx !== d.idx ? getSlotCoords(d.side)[d.hoverIdx] : null;
+        layer.innerHTML = (to ? `<circle cx="${to[0]}" cy="${to[1]}" r="29" fill="none" stroke="#ffe04a" stroke-width="4"/>` : "") + shirtSvg(d.curX, d.curY, k, p) + "</g>";
+      }
       function bindPitchDragEvents() {
-        const svg = document.getElementById("tactical-pitch");
-        svg.addEventListener("pointermove", (e) => {
-          if (!state.drag) return;
-          const pt = getSvgPoint(e);
-          const dist = Math.hypot(pt.x - state.drag.startX, pt.y - state.drag.startY);
-          if (dist > 8) state.drag.moved = true;
-          state.drag.curX = pt.x;
-          state.drag.curY = pt.y;
-
-          const coords = getSlotCoords(state.drag.side);
-          let bestIdx = null, bestD = 38;
-          coords.forEach(([cx, cy], i) => {
-            const d = Math.hypot(pt.x - cx, pt.y - cy);
-            if (d < bestD) { bestD = d; bestIdx = i; }
-          });
-          state.drag.hoverIdx = bestIdx;
-          renderDragGhost();
+        window.addEventListener("pointermove", (e) => {
+          const d = state.drag; if (!d) return; const pt = getSvgPoint(e); if (Math.hypot(pt.x - d.startX, pt.y - d.startY) > 8) d.moved = true; d.curX = pt.x; d.curY = pt.y; let best = 40; d.hoverIdx = null;
+          getSlotCoords(d.side).forEach(([x, y], i) => { const q = Math.hypot(pt.x - x, pt.y - y); if (q < best) { best = q; d.hoverIdx = i; } }); renderDragGhost();
         });
-
-        const finishDrag = () => {
-          if (!state.drag) return;
-          const d = state.drag;
-          state.drag = null;
-          document.getElementById("pitch-drag-layer").innerHTML = "";
-
-          if (d.moved) {
-            if (d.hoverIdx !== null && d.hoverIdx !== d.idx) {
-              state.selectedSlot = null;
-              swapTeammates(d.side, d.idx, d.hoverIdx);
-            }
-          } else {
-            // Click-to-swap fallback
-            if (state.selectedSlot && state.selectedSlot.side === d.side) {
-              const prev = state.selectedSlot.idx;
-              state.selectedSlot = null;
-              if (prev !== d.idx) swapTeammates(d.side, prev, d.idx);
-              else renderPitch();
-            } else {
-              state.selectedSlot = { side: d.side, idx: d.idx };
-              renderPitch();
-              const sel = (d.side === "home" ? state.homeLineup : state.awayLineup)[d.idx];
-              TXI.playerCard(document.getElementById("player-card"), sel.fc);
-            }
-          }
-        };
-
-        window.addEventListener("pointerup", finishDrag);
-        window.addEventListener("pointercancel", finishDrag);
+        const drop = (e) => { const d = state.drag; if (!d) return; state.drag = null; $("pitch-drag-layer").innerHTML = ""; if (e.type === "pointercancel") return; if (!d.moved) showPlayer(d.side, d.idx); else if (d.hoverIdx !== null && d.hoverIdx !== d.idx) swapTeammates(d.side, d.idx, d.hoverIdx); };
+        window.addEventListener("pointerup", drop); window.addEventListener("pointercancel", drop);
       }
 
-      function renderBottomCards(curr) {
-        const hs = TEAMS[state.home].season2627;
-        const as = TEAMS[state.away].season2627;
-
-        // Card 1: Tactical Matchup Balance
-        const totalXg = Math.max(0.1, curr.lamH + curr.lamA);
-        const hShare = Math.round((curr.lamH / totalXg) * 100);
-        const aShare = 100 - hShare;
-        document.getElementById("balance-headline").innerHTML = `
-          <span class="text-slate-200">${state.home}</span>
-          <span><span class="text-emerald-400">${hShare}%</span> <span class="text-slate-500">-</span> <span class="text-sky-400">${aShare}%</span></span>
-          <span class="text-slate-200">${state.away}</span>
-        `;
-        document.getElementById("balance-home-bar").style.width = `${hShare}%`;
-        document.getElementById("balance-mini-stats").innerHTML = `
-          <div class="rounded-lg bg-slate-900/90 border border-slate-800 px-2.5 py-1.5 flex justify-between">
-            <span class="text-slate-400">Shot Acc</span>
-            <span class="font-bold text-slate-200">${hs.shot_acc}% vs ${as.shot_acc}%</span>
-          </div>
-          <div class="rounded-lg bg-slate-900/90 border border-slate-800 px-2.5 py-1.5 flex justify-between">
-            <span class="text-slate-400">Corners</span>
-            <span class="font-bold text-slate-200">${hs.corners_pg.toFixed(1)} vs ${as.corners_pg.toFixed(1)}</span>
-          </div>
-        `;
-
-        // Card 2: xG Timeline Simulation (Cumulative Poisson trajectory 0' -> 90')
-        if (state.subtab === "pitch") {
-          const mins = ["0'", "15'", "30'", "45'", "60'", "75'", "90'"];
-          const weights = [0, 0.14, 0.30, 0.47, 0.65, 0.83, 1.0];
-          const hCurve = weights.map((w) => Number((curr.lamH * w).toFixed(2)));
-          const aCurve = weights.map((w) => Number((curr.lamA * w).toFixed(2)));
-
-          const ctx = document.getElementById("xg-timeline-chart").getContext("2d");
-          if (xgTimelineChart) xgTimelineChart.destroy();
-          xgTimelineChart = new Chart(ctx, {
-            type: "line",
-            data: {
-              labels: mins,
-              datasets: [
-                {
-                  label: state.home,
-                  data: hCurve,
-                  borderColor: "#10b981",
-                  backgroundColor: "rgba(16, 185, 129, 0.14)",
-                  fill: true,
-                  tension: 0.35,
-                  pointRadius: 0,
-                  borderWidth: 2
-                },
-                {
-                  label: state.away,
-                  data: aCurve,
-                  borderColor: "#38bdf8",
-                  backgroundColor: "rgba(56, 189, 248, 0.10)",
-                  fill: true,
-                  tension: 0.35,
-                  pointRadius: 0,
-                  borderWidth: 2
-                }
-              ]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: {
-                x: { grid: { color: "rgba(51,65,85,0.25)" }, ticks: { color: "#94a3b8", font: { size: 10 } } },
-                y: { display: false, beginAtZero: true }
-              }
-            }
-          });
-        }
-
-        // Card 3: Explainable ML: Key Win Drivers (Top 3)
-        const sorted = [...curr.contribs].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
-        const maxAbs = Math.max(0.15, Math.abs(sorted[0].value));
-        document.getElementById("top-drivers-list").innerHTML = sorted.slice(0, 3).map((d) => {
-          const pct = Math.min(100, (Math.abs(d.value) / maxAbs) * 100);
-          const isHome = d.value >= 0;
-          return `
-            <div class="grid grid-cols-12 items-center gap-2 text-[11px]">
-              <span class="col-span-5 text-slate-300 truncate font-medium">${d.label}</span>
-              <div class="col-span-7 h-2 rounded-full bg-slate-800 overflow-hidden">
-                <div class="${isHome ? 'bg-emerald-500' : 'bg-sky-500'} h-full rounded-full" style="width:${pct.toFixed(0)}%"></div>
-              </div>
-            </div>`;
-        }).join("");
+      // ==================== THE OTHER MATCH TABS ====================
+      const duo = (rows) => rows.map(([n, a, b, d = 1]) => `<div class="r"><b>${a.toFixed(d)}</b><span>${n}</span><b>${b.toFixed(d)}</b><div><i style="flex:${a + 1e-4}"></i><i style="flex:${b + 1e-4}"></i></div></div>`).join("");
+      function renderWhy(contribs) {
+        const s = [...contribs].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)), mx = Math.max(...s.map((c) => Math.abs(c.value)));
+        $("attr-chart").innerHTML = `<div class="r hd2"><span></span><span><span>Helps ${esc(state.home)}</span><span>Helps ${esc(state.away)}</span></span></div>` + s.map((c) => { const w = (48 * Math.abs(c.value)) / mx, h = c.value >= 0; return `<div class="r"><span>${FEAT_LABELS[c.key]}</span><div class="t"><i class="${h ? "hb" : "ab2"}" style="${h ? "right" : "left"}:50%;width:${w.toFixed(1)}%"></i></div></div>`; }).join("");
+        const h = TEAMS[state.home].season2627, a = TEAMS[state.away].season2627; $("compare-chart").innerHTML = duo([["Points", h.ppg, a.ppg, 2], ["Expected goals", h.xg_pg, a.xg_pg, 2], ["Expected goals against", h.xga_pg, a.xga_pg, 2], ["Shots", h.shots_pg, a.shots_pg], ["Shots on target", h.sot_pg, a.sot_pg], ["Shots on target allowed", h.sot_c_pg, a.sot_c_pg], ["Shot accuracy, %", h.shot_acc, a.shot_acc, 0], ["Corners", h.corners_pg, a.corners_pg]]);
       }
-
-      function renderScoreMatrixAndDist(lamH, lamA) {
-        const grid = [];
-        let best = { h: 0, a: 0, p: 0 };
-        let over25 = 0;
-        let btts = 0;
-
-        for (let h = 0; h <= 4; h++) {
-          const row = [];
-          for (let a = 0; a <= 4; a++) {
-            const p = poissonPmf(h, lamH) * poissonPmf(a, lamA);
-            row.push(p);
-            if (p > best.p) best = { h, a, p };
-            if (h + a >= 3) over25 += p;
-            if (h >= 1 && a >= 1) btts += p;
-          }
-          grid.push(row);
-        }
-
-        document.getElementById("top-score-readout").textContent = `${best.h} – ${best.a} (${(best.p * 100).toFixed(1)}% Likeliest)`;
-        document.getElementById("over25-pill").textContent = `O2.5: ${(over25 * 100).toFixed(1)}%`;
-        document.getElementById("btts-readout").textContent = `BTTS: ${(btts * 100).toFixed(1)}%`;
-        document.getElementById("matrix-subtitle").textContent = `Rows: ${state.home} Goals · Columns: ${state.away} Goals`;
-
-        let html = `<table class="w-full text-center text-sm border-separate border-spacing-1.5 tabular-nums"><thead><tr><th class="text-xs text-slate-500 p-2">H \\ A</th>`;
-        for (let a = 0; a <= 4; a++) html += `<th class="text-sky-400 font-bold p-2">${a}</th>`;
-        html += `</tr></thead><tbody>`;
-        for (let h = 0; h <= 4; h++) {
-          html += `<tr><th class="text-emerald-400 font-bold p-2">${h}</th>`;
-          for (let a = 0; a <= 4; a++) {
-            const pct = grid[h][a] * 100;
-            const alpha = Math.min(0.88, Math.max(0.09, pct / 14));
-            const isTop = h === best.h && a === best.a;
-            const bg = h > a
-              ? `rgba(16, 185, 129, ${alpha.toFixed(2)})`
-              : h === a
-              ? `rgba(148, 163, 184, ${alpha.toFixed(2)})`
-              : `rgba(14, 165, 233, ${alpha.toFixed(2)})`;
-            html += `<td class="score-cell rounded-xl py-3 px-2 font-bold ${isTop ? 'ring-2 ring-amber-400 text-white' : 'text-slate-100'}" style="background:${bg}">${pct.toFixed(1)}%</td>`;
-          }
-          html += `</tr>`;
-        }
-        html += `</tbody></table>`;
-        document.getElementById("score-matrix").innerHTML = html;
-
-        if (state.subtab === "matrix") {
-          const ctx = document.getElementById("goal-dist-chart").getContext("2d");
-          if (goalDistChart) goalDistChart.destroy();
-          const ks = [0, 1, 2, 3, 4];
-          goalDistChart = new Chart(ctx, {
-            type: "bar",
-            data: {
-              labels: ks.map((k) => `${k} Goals`),
-              datasets: [
-                { label: state.home, data: ks.map((k) => Number((poissonPmf(k, lamH) * 100).toFixed(1))), backgroundColor: "rgba(16, 185, 129, 0.85)", borderRadius: 6 },
-                { label: state.away, data: ks.map((k) => Number((poissonPmf(k, lamA) * 100).toFixed(1))), backgroundColor: "rgba(56, 189, 248, 0.85)", borderRadius: 6 }
-              ]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 12 } } } },
-              scales: {
-                x: { grid: { display: false }, ticks: { color: "#cbd5e1" } },
-                y: { grid: { color: "rgba(51,65,85,0.4)" }, ticks: { color: "#94a3b8", callback: (v) => v + "%" } }
-              }
-            }
-          });
-        }
+      function renderScores(lamH, lamA) {
+        const g = scoreGrid(lamH, lamA), n = [0, 1, 2, 3, 4]; $("over25-pill").textContent = pct(g.over); $("btts-readout").textContent = pct(g.both);
+        const col = (h, a) => (h > a ? "var(--hm)" : h < a ? "var(--am)" : "#6b7680");
+        $("score-matrix").innerHTML = `<table class="mx"><thead><tr><th></th><th class="ax" colspan="5">${esc(state.away)} goals</th></tr><tr><th class="ax">${esc(state.home)} goals</th>${n.map((a) => `<th>${a}</th>`).join("")}</tr></thead><tbody>${n.map((h) => `<tr><th>${h}</th>${n.map((a) => { const p = g.grid[h][a]; return `<td class="${h === g.best.h && a === g.best.a ? "top1" : ""}" style="background:color-mix(in srgb,${col(h, a)} ${Math.round(6 + Math.min(1, p / g.best.p) * 44)}%,#fff)">${pct(p, 1)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+        const mx = Math.max(...n.flatMap((k) => [poissonPmf(k, lamH), poissonPmf(k, lamA)])); $("goal-dist-chart").innerHTML = `<div class="key"><span style="--c:var(--hm)">${esc(state.home)}</span><span style="--c:var(--am)">${esc(state.away)}</span></div>` + n.map((k) => { const v = [lamH, lamA].map((l) => (k === 4 ? 1 - [0, 1, 2, 3].reduce((s, j) => s + poissonPmf(j, l), 0) : poissonPmf(k, l))); return `<div class="g"><span>${k === 4 ? "4 or more" : k}</span><div>${v.map((x, i) => `<div style="display:flex;gap:8px;align-items:center;line-height:1.1"><i class="${i ? "ab2" : "hb"}" style="width:${((82 * x) / mx).toFixed(1)}%"></i><small>${pct(x)}</small></div>`).join("")}</div></div>`; }).join("");
       }
-
-      function renderExplainCharts(contribs) {
-        if (state.subtab !== "explain") return;
-        const sorted = [...contribs].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
-        const ctx1 = document.getElementById("attr-chart").getContext("2d");
-        if (attrChart) attrChart.destroy();
-        attrChart = new Chart(ctx1, {
-          type: "bar",
-          data: {
-            labels: sorted.map((c) => c.label),
-            datasets: [{
-              label: "Log-Odds Impact",
-              data: sorted.map((c) => Number(c.value.toFixed(3))),
-              backgroundColor: sorted.map((c) => c.value >= 0 ? "rgba(16, 185, 129, 0.85)" : "rgba(56, 189, 248, 0.85)"),
-              borderRadius: 6
-            }]
-          },
-          options: {
-            indexAxis: "y",
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { grid: { color: "rgba(51,65,85,0.4)" }, ticks: { color: "#94a3b8" } },
-              y: { grid: { display: false }, ticks: { color: "#e2e8f0", font: { size: 11 } } }
-            }
-          }
-        });
-
-        const hs = TEAMS[state.home].season2627;
-        const as = TEAMS[state.away].season2627;
-        const ctx2 = document.getElementById("compare-chart").getContext("2d");
-        if (compareChart) compareChart.destroy();
-        compareChart = new Chart(ctx2, {
-          type: "bar",
-          data: {
-            labels: ["xG/90", "xGA/90", "SOT/90", "SOT Conc", "Corners", "PPG"],
-            datasets: [
-              { label: state.home, data: [hs.xg_pg, hs.xga_pg, hs.sot_pg, hs.sot_c_pg, hs.corners_pg, hs.ppg], backgroundColor: "rgba(16, 185, 129, 0.85)", borderRadius: 6 },
-              { label: state.away, data: [as.xg_pg, as.xga_pg, as.sot_pg, as.sot_c_pg, as.corners_pg, as.ppg], backgroundColor: "rgba(56, 189, 248, 0.85)", borderRadius: 6 }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { labels: { color: "#e2e8f0", font: { size: 11 } } } },
-            scales: {
-              x: { grid: { display: false }, ticks: { color: "#cbd5e1" } },
-              y: { grid: { color: "rgba(51,65,85,0.4)" }, ticks: { color: "#94a3b8" } }
-            }
-          }
-        });
-      }
-
+      const day = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
       function renderFormAndH2H() {
-        const badgeCls = (r) =>
-          r === "W" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-          : r === "D" ? "bg-slate-600/30 text-slate-200 border-slate-500/40"
-          : "bg-rose-500/20 text-rose-300 border-rose-500/40";
-
-        const renderTeamCard = (teamName, accent) => {
-          const t = TEAMS[teamName];
-          const rows = [...t.last5].reverse().map((m) => `
-            <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-800/70 last:border-0 tabular-nums">
-              <span class="text-slate-400 w-24">${m.date}</span>
-              <span class="text-slate-200 font-semibold flex-1">${m.venue === 'H' ? 'vs' : '@'} ${m.opp}</span>
-              <span class="font-bold text-white mx-3">${m.gf} – ${m.ga}</span>
-              <span class="text-slate-400 hidden sm:inline w-24 text-right">${m.xg !== null ? `xG ${m.xg.toFixed(1)}-${m.xga.toFixed(1)}` : ''}</span>
-              <span class="ml-3 px-2 py-0.5 rounded border font-bold ${badgeCls(m.res)}">${m.res}</span>
-            </div>`).join("");
-          return `
-            <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-4 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="font-extrabold text-sm ${accent}">${teamName}</span>
-                <span class="text-xs text-slate-400 tabular-nums">#${t.season2627.pos} · ${t.season2627.pts} pts · Elo ${t.elo}</span>
-              </div>
-              <div>${rows}</div>
-            </div>`;
-        };
-        document.getElementById("form-strip").innerHTML =
-          renderTeamCard(state.home, "text-emerald-400") + renderTeamCard(state.away, "text-sky-400");
-
-        const key = [state.home, state.away].sort().join("|");
-        const recs = DATA.h2h[key] || [];
-        const h2hEl = document.getElementById("h2h-list");
-        if (!recs.length) {
-          h2hEl.innerHTML = `<div class="text-slate-400 italic">No Premier League meetings between ${state.home} and ${state.away} in 2023/24–2026/27.</div>`;
-        } else {
-          h2hEl.innerHTML = [...recs].reverse().map((m) => `
-            <div class="flex items-center justify-between bg-slate-900/75 border border-slate-800 rounded-xl px-4 py-2.5 tabular-nums">
-              <span class="text-xs text-slate-400">${m.date}</span>
-              <span class="font-semibold text-slate-100">${m.home} <span class="text-emerald-400 font-extrabold mx-1.5">${m.hg} – ${m.ag}</span> ${m.away}</span>
-              <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">${m.season}</span>
-            </div>`).join("");
-        }
+        $("form-strip").innerHTML = [state.home, state.away].map((c) => `<div><h3><i class="dot" style="background:${shirt(c)}"></i>${esc(c)}, last five</h3><div class="scr"><table class="t"><tbody>${[...TEAMS[c].last5].reverse().map((m) => `<tr><td class="l"><span class="wdl ${m.res}">${m.res}</span></td><td class="l">${esc(m.opp)} ${m.venue === "H" ? "at home" : "away"}</td><td><b>${m.gf}-${m.ga}</b></td><td>${m.xg !== null ? `xG ${m.xg.toFixed(1)}-${m.xga.toFixed(1)}` : ""}</td><td>${day(m.date)}</td></tr>`).join("")}</tbody></table></div></div>`).join("");
+        const r = DATA.h2h[[state.home, state.away].sort().join("|")] || []; $("h2h-list").innerHTML = r.length ? `<div class="scr"><table class="t"><tbody>${[...r].reverse().map((m) => `<tr><td class="l">${day(m.date)}</td><td>${esc(m.home)}</td><td><b>${m.hg}-${m.ag}</b></td><td class="l">${esc(m.away)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="lead">They have not met in the Premier League since 2023/24.</p>`;
       }
-
       function updateMatchLab() {
-        const hColor = CLUB_COLORS[state.home] || "#10b981";
-        const aColor = CLUB_COLORS[state.away] || "#38bdf8";
-        document.getElementById("home-dot").style.background = hColor;
-        document.getElementById("away-dot").style.background = aColor;
-        document.getElementById("sb-home-dot").style.background = hColor;
-        document.getElementById("sb-away-dot").style.background = aColor;
-        document.getElementById("sb-home-name").textContent = state.home.toUpperCase();
-        document.getElementById("sb-away-name").textContent = state.away.toUpperCase();
-        document.getElementById("sb-home-meta").textContent = `#${TEAMS[state.home].season2627.pos} · Elo ${TEAMS[state.home].elo.toFixed(0)}`;
-        document.getElementById("sb-away-meta").textContent = `#${TEAMS[state.away].season2627.pos} · Elo ${TEAMS[state.away].elo.toFixed(0)}`;
+        const base = inferMatch(state.home, state.away, false), curr = inferMatch(state.home, state.away, true), swapped = [curr.hXi, curr.aXi].some((x) => x && [x.dAtt, x.dCre, x.dDef, x.dGk].some((d) => Math.abs(d) > 1e-6)), changed = Object.values(state.sliders).some((v) => v !== 0) || swapped, t = (c) => { const s = TEAMS[c].season2627; return `${s.pos}${["th", "st", "nd", "rd"][s.pos % 10 < 4 && ~~(s.pos / 10) !== 1 ? s.pos % 10 : 0]} in the table, ${s.pts} points`; };
+        renderFixture({ clubs: [state.home, state.away], lam: [curr.lamH, curr.lamA], probs: curr.probs, lineups: [state.homeLineup, state.awayLineup].map((l) => l.map((p) => p.fc)), formations: [state.homeFormation, state.awayFormation] }, [t(state.home), t(state.away)]);
+        const k = Math.abs(curr.probs[0] - base.probs[0]) >= Math.abs(curr.probs[2] - base.probs[2]) ? 0 : 2, dp = Math.round((curr.probs[k] - base.probs[k]) * 100), who = k ? state.away : state.home;
+        $("scenario-status").innerHTML = changed ? `Your changes: <b>${dp ? `${esc(who)}'s chance ${dp > 0 ? "up" : "down"} ${Math.abs(dp)} ${Math.abs(dp) === 1 ? "point" : "points"}` : "no real difference"}</b> compared with the usual team.` : `${$("scenario-status").dataset.note}`;
+        $("hf-label").textContent = `${state.home} formation`; $("af-label").textContent = `${state.away} formation`; $("target-home-btn").textContent = state.home; $("target-away-btn").textContent = state.away;
+        renderPitch(); renderScores(curr.lamH, curr.lamA); renderWhy(curr.contribs); renderFormAndH2H();
+      }
+      function switchSubtab(tab) { state.subtab = tab; document.querySelectorAll(".subtab-btn").forEach((b) => b.setAttribute("aria-selected", b.dataset.subtab === tab)); document.querySelectorAll("[id^=subtab-]").forEach((e) => e.classList.toggle("hidden", e.id !== "subtab-" + tab)); }
 
-        const eloDiff = Math.round(TEAMS[state.home].elo - TEAMS[state.away].elo);
-        document.getElementById("elo-diff-pill").textContent = `Elo ${eloDiff >= 0 ? "+" : ""}${eloDiff}`;
-
-        const base = inferMatch(state.home, state.away, false);
-        const curr = inferMatch(state.home, state.away, true);
-        const hasXiSwap = [curr.hXi, curr.aXi].some((x) => x && [x.dAtt, x.dCre, x.dDef, x.dGk].some((d) => Math.abs(d) > 1e-6));
-        const isMod = Object.values(state.sliders).some((v) => v !== 0) || hasXiSwap;
-
-        const [pH, pD, pA] = curr.probs.map((p) => p * 100);
-        const [bH, , bA] = base.probs.map((p) => p * 100);
-
-        document.getElementById("prob-home-val").textContent = `${pH.toFixed(1)}%`;
-        document.getElementById("prob-draw-val").textContent = `${pD.toFixed(1)}%`;
-        document.getElementById("prob-away-val").textContent = `${pA.toFixed(1)}%`;
-        document.getElementById("bar-home").style.width = `${pH}%`;
-        document.getElementById("bar-draw").style.width = `${pD}%`;
-        document.getElementById("bar-away").style.width = `${pA}%`;
-        document.getElementById("xg-readout").textContent = `xG ${curr.lamH.toFixed(2)} - ${curr.lamA.toFixed(2)}`;
-
-        const shift = state.adjustTarget === "home" ? pH - bH : pA - bA;
-        document.getElementById("sb-delta-badge").textContent = isMod
-          ? `What-If (${shift >= 0 ? "+" : ""}${shift.toFixed(1)} pp)`
-          : "Baseline Live";
-        document.getElementById("scenario-status").textContent = isMod ? "What-If Active" : "Baseline Live";
-        document.getElementById("scenario-status").className = isMod ? "text-amber-400 font-semibold" : "text-emerald-400 font-semibold";
-
-        renderPitch();
-        renderScoreMatrixAndDist(curr.lamH, curr.lamA);
-        renderBottomCards(curr);
-        renderExplainCharts(curr.contribs);
-        renderFormAndH2H();
-        if (state.view === "play" && !fixture) renderPlaySetup();
+      // ==================== SEASON ====================
+      let season = null; const RUNS = 2000;
+      /** plays every fixture that is left, for all clubs together, so the final positions are real positions */
+      function runSeason() {
+        const n = ORDER.length, cur = Object.values(DATA.h2h).flat().filter((m) => m.season === "2026/27"), done = new Set(cur.map((m) => m.home + "|" + m.away)), left = [];
+        ORDER.forEach((h, i) => ORDER.forEach((a, j) => { if (i !== j && !done.has(h + "|" + a)) { const p = inferMatch(h, a, false).probs; left.push([i, j, p[0], p[0] + p[1]]); } }));
+        const out = ORDER.map(() => ({ pts: [], title: 0, top4: 0, down: 0 })), base = ORDER.map((c) => TEAMS[c].season2627.pts), gd = ORDER.map((c) => TEAMS[c].season2627.gd);
+        for (let r = 0; r < RUNS; r++) { const pts = base.slice(); for (const [i, j, w, d] of left) { const x = Math.random(); if (x < w) pts[i] += 3; else if (x < d) { pts[i]++; pts[j]++; } else pts[j] += 3; } const rank = pts.map((p, i) => i).sort((a, b) => pts[b] - pts[a] || gd[b] - gd[a]); out[rank[0]].title++; for (let k = 0; k < 4; k++) out[rank[k]].top4++; for (let k = n - 3; k < n; k++) out[rank[k]].down++; pts.forEach((p, i) => out[i].pts.push(p)); }
+        season = Object.fromEntries(ORDER.map((c, i) => { const o = out[i]; o.pts.sort((a, b) => a - b); return [c, { ...o, mean: o.pts.reduce((a, b) => a + b, 0) / RUNS }]; }));
+      }
+      function renderSeason() {
+        if (!season) runSeason(); const c = state.simTeam, s = season[c], p = (k) => pct(k / RUNS); document.documentElement.style.setProperty("--h", shirt(c)); TXI.paint(c, ORDER.find((x) => x !== c));
+        $("sim-n").textContent = RUNS.toLocaleString("en"); $("sim-cur-pts").textContent = TEAMS[c].season2627.pts; $("sim-proj-pts").textContent = s.mean.toFixed(0); $("sim-range-pts").textContent = `usually ${s.pts[RUNS * 0.1]} to ${s.pts[RUNS * 0.9]}`; $("sim-title-pct").textContent = p(s.title); $("sim-top4-pct").textContent = p(s.top4); $("sim-rel-pct").textContent = p(s.down); $("sim-h").textContent = `Final points of ${c}`;
+        const lo = s.pts[0], hi = s.pts[RUNS - 1], n = []; for (const x of s.pts) n[x - lo] = (n[x - lo] || 0) + 1; const mx = Math.max(...n.filter(Boolean)), bars = Array.from({ length: hi - lo + 1 }, (_, i) => n[i] || 0);
+        $("sim-chart").innerHTML = bars.map((v, i) => `<div class="sel" style="height:${((100 * v) / mx).toFixed(1)}%" data-tip="${lo + i} points: ${((100 * v) / RUNS).toFixed(1)}% of the seasons"></div>`).join(""); $("sim-x").innerHTML = bars.map((v, i) => `<span>${(lo + i) % 5 ? "" : lo + i}</span>`).join("");
+        $("standings-body").innerHTML = ORDER.map((t) => { const q = TEAMS[t].season2627, z = season[t]; return `<tr data-sim-team="${esc(t)}" tabindex="0" class="${t === c ? "on" : ""}"><td class="l">${q.pos}</td><td class="l"><i class="dot" style="background:${shirt(t)}"></i>${esc(t)}</td><td>${q.played}</td><td>${q.w}-${q.d}-${q.l}</td><td>${q.gd > 0 ? "+" : ""}${q.gd}</td><td><b>${q.pts}</b></td><td>${q.xg_pg.toFixed(2)}</td><td>${q.xga_pg.toFixed(2)}</td><td>${z.mean.toFixed(0)}</td><td>${z.title ? p(z.title) : "-"}</td><td>${z.top4 ? p(z.top4) : "-"}</td><td>${z.down ? p(z.down) : "-"}</td></tr>`; }).join("");
       }
 
-      // ==================== SEASON SIMULATOR ====================
-      function runSeasonSim() {
-        const team = state.simTeam;
-        const curPts = TEAMS[team].season2627.pts;
-        const remaining = Math.max(0, 38 - TEAMS[team].season2627.played);
-        const opponents = ORDER.filter((t) => t !== team);
-        const homeProbs = opponents.map((opp) => inferMatch(team, opp, false).probs);
-        const awayProbs = opponents.map((opp) => {
-          const p = inferMatch(opp, team, false).probs;
-          return [p[2], p[1], p[0]];
-        });
-
-        const N = 1000;
-        const totals = [];
-        let titleC = 0, top4C = 0, relC = 0;
-        for (let s = 0; s < N; s++) {
-          let pts = curPts;
-          for (let g = 0; g < remaining; g++) {
-            const oppIdx = g % opponents.length;
-            const p = g % 2 === 0 ? homeProbs[oppIdx] : awayProbs[oppIdx];
-            const r = Math.random();
-            if (r < p[0]) pts += 3;
-            else if (r < p[0] + p[1]) pts += 1;
-          }
-          totals.push(pts);
-          if (pts >= 78) titleC++;
-          if (pts >= 68) top4C++;
-          if (pts < 38) relC++;
-        }
-        totals.sort((a, b) => a - b);
-        const mean = totals.reduce((a, b) => a + b, 0) / N;
-
-        document.getElementById("sim-cur-pts").textContent = curPts;
-        document.getElementById("sim-proj-pts").textContent = mean.toFixed(1);
-        document.getElementById("sim-range-pts").textContent = `P10–P90: ${totals[100]}–${totals[900]}`;
-        document.getElementById("sim-title-pct").textContent = `${((titleC / N) * 100).toFixed(1)}%`;
-        document.getElementById("sim-top4-pct").textContent = `${((top4C / N) * 100).toFixed(1)}%`;
-        document.getElementById("sim-rel-pct").textContent = `${((relC / N) * 100).toFixed(1)}%`;
-
-        const minB = Math.floor(totals[0] / 3) * 3;
-        const maxB = Math.ceil(totals[N - 1] / 3) * 3;
-        const labels = [], counts = [];
-        for (let b = minB; b <= maxB; b += 3) {
-          labels.push(`${b}–${b + 2}`);
-          counts.push(totals.filter((x) => x >= b && x <= b + 2).length);
-        }
-
-        const ctx = document.getElementById("sim-chart").getContext("2d");
-        if (simChart) simChart.destroy();
-        simChart = new Chart(ctx, {
-          type: "bar",
-          data: {
-            labels,
-            datasets: [{ label: `${team} Simulated Final Points (1,000 runs)`, data: counts, backgroundColor: "rgba(16, 185, 129, 0.8)", borderRadius: 6 }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { labels: { color: "#e2e8f0" } } },
-            scales: {
-              x: { grid: { display: false }, ticks: { color: "#cbd5e1" } },
-              y: { grid: { color: "rgba(51,65,85,0.4)" }, ticks: { color: "#94a3b8" } }
-            }
-          }
-        });
-      }
-
-      function renderStandings() {
-        const tbody = document.getElementById("standings-body");
-        tbody.innerHTML = ORDER.map((tName) => {
-          const t = TEAMS[tName];
-          const s = t.season2627;
-          const active = tName === state.simTeam ? "bg-emerald-500/15" : "hover:bg-slate-800/60";
-          return `
-            <tr data-sim-team="${tName}" class="cursor-pointer transition ${active}">
-              <td class="py-2 px-2 font-bold text-slate-400">${s.pos}</td>
-              <td class="py-2 px-2 font-bold text-white flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${CLUB_COLORS[tName] || '#94a3b8'}"></span>
-                ${tName}
-              </td>
-              <td class="py-2 px-2 text-right text-slate-300">${s.played}</td>
-              <td class="py-2 px-2 text-right text-slate-300">${s.w}-${s.d}-${s.l}</td>
-              <td class="py-2 px-2 text-right ${s.gd >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${s.gd > 0 ? '+' : ''}${s.gd}</td>
-              <td class="py-2 px-2 text-right font-extrabold text-white">${s.pts}</td>
-              <td class="py-2 px-2 text-right text-slate-300">${s.xg_pg.toFixed(2)}</td>
-              <td class="py-2 px-2 text-right text-slate-300">${s.xga_pg.toFixed(2)}</td>
-              <td class="py-2 px-2 text-right font-semibold text-sky-400">${t.elo.toFixed(0)}</td>
-            </tr>`;
-        }).join("");
-        tbody.querySelectorAll("tr").forEach((tr) => {
-          tr.addEventListener("click", () => {
-            state.simTeam = tr.getAttribute("data-sim-team");
-            document.getElementById("sim-team-select").value = state.simTeam;
-            renderStandings();
-            runSeasonSim();
-          });
-        });
-      }
-
+      // ==================== THE MODEL ====================
       function renderDiagnostics() {
-        const m = DATA.metrics;
-        const rows = [
-          { name: "TouchlineXI Multinomial LogReg (10 Features)", d: m.logreg_test, hi: true },
-          { name: "Elo-Only Logistic Benchmark", d: m.elo_only_test, hi: false },
-          { name: "Class Prior / Home-Always Baseline", d: m.baseline_test, hi: false }
-        ];
-        document.getElementById("diag-metrics-body").innerHTML = rows.map((r) => `
-          <tr class="${r.hi ? 'bg-emerald-500/10 font-bold text-white' : 'text-slate-300'}">
-            <td class="py-2.5 px-3">${r.name}</td>
-            <td class="py-2.5 px-3 text-right">${(r.d.accuracy * 100).toFixed(1)}%</td>
-            <td class="py-2.5 px-3 text-right ${r.hi ? 'text-emerald-400' : ''}">${r.d.log_loss.toFixed(4)}</td>
-            <td class="py-2.5 px-3 text-right">${r.d.brier.toFixed(4)}</td>
-            <td class="py-2.5 px-3 text-right ${r.hi ? 'text-emerald-400' : ''}">${r.d.macro_f1.toFixed(4)}</td>
-          </tr>`).join("");
-
-        const cm = m.logreg_test.confusion_matrix;
-        const cls = ["Home", "Draw", "Away"];
-        let cmHtml = `<table class="w-full text-center text-sm border-separate border-spacing-1.5 tabular-nums"><thead><tr><th></th>`;
-        cls.forEach((c) => cmHtml += `<th class="text-slate-400 font-semibold p-1">Pred ${c}</th>`);
-        cmHtml += `</tr></thead><tbody>`;
-        cm.forEach((row, i) => {
-          cmHtml += `<tr><th class="text-slate-400 font-semibold text-left pr-2">Act ${cls[i]}</th>`;
-          row.forEach((val, j) => {
-            const bg = i === j ? "bg-emerald-500/25 text-emerald-200 border border-emerald-500/40" : "bg-slate-800/80 text-slate-300";
-            cmHtml += `<td class="rounded-xl py-2.5 font-bold ${bg}">${val}</td>`;
-          });
-          cmHtml += `</tr>`;
-        });
-        cmHtml += `</tbody></table>`;
-        document.getElementById("confusion-matrix-box").innerHTML = cmHtml;
-
-        document.getElementById("weights-body").innerHTML = FEAT_NAMES.map((fn, i) => `
-          <tr>
-            <td class="py-2 px-2.5 font-medium text-slate-200">${FEAT_LABELS[fn]}</td>
-            <td class="py-2 px-2.5 text-right ${MODEL.clf_coef[0][i] >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${MODEL.clf_coef[0][i].toFixed(3)}</td>
-            <td class="py-2 px-2.5 text-right text-slate-300">${MODEL.clf_coef[1][i].toFixed(3)}</td>
-            <td class="py-2 px-2.5 text-right ${MODEL.clf_coef[2][i] >= 0 ? 'text-sky-400' : 'text-rose-400'}">${MODEL.clf_coef[2][i].toFixed(3)}</td>
-          </tr>`).join("");
+        const m = DATA.metrics; $("diag-metrics-body").innerHTML = [["This model, 10 facts per match", m.logreg_test], ["Only team strength (Elo)", m.elo_only_test], ["Always the same percentages", m.baseline_test]].map(([n, d], i) => `<tr class="${i ? "" : "on"}"><td class="l">${n}</td><td><b>${(d.accuracy * 100).toFixed(1)}%</b></td><td>${d.log_loss.toFixed(4)}</td><td>${d.brier.toFixed(4)}</td><td>${d.macro_f1.toFixed(4)}</td></tr>`).join("");
+        const cm = m.logreg_test.confusion_matrix, mx = Math.max(...cm.flat()), c = ["Home win", "Draw", "Away win"]; $("confusion-matrix-box").innerHTML = `<table class="mx"><thead><tr><th class="ax">Really happened</th>${c.map((x) => `<th class="ax">Said ${x.toLowerCase()}</th>`).join("")}</tr></thead><tbody>${cm.map((r, i) => `<tr><th class="ax">${c[i]}</th>${r.map((v, j) => `<td style="background:color-mix(in srgb,${i === j ? "#127a43" : "#6b7680"} ${Math.round(5 + (40 * v) / mx)}%,#fff)">${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+        $("weights-body").innerHTML = FEAT_NAMES.map((f, i) => `<tr><td class="l">${FEAT_LABELS[f]}</td>${[0, 1, 2].map((k) => `<td>${MODEL.clf_coef[k][i] > 0 ? "+" : ""}${MODEL.clf_coef[k][i].toFixed(3)}</td>`).join("")}</tr>`).join("");
       }
-
-      function switchSubtab(tab) {
-        state.subtab = tab;
-        document.querySelectorAll(".subtab-btn").forEach((b) => {
-          const active = b.getAttribute("data-subtab") === tab;
-          b.className = `subtab-btn pb-2 text-xs sm:text-sm transition flex items-center gap-1.5 border-b-2 ${
-            active ? "font-bold border-emerald-400 text-white" : "font-semibold border-transparent text-slate-400 hover:text-white"
-          }`;
-        });
-        ["pitch", "matrix", "explain", "form"].forEach((t) => {
-          document.getElementById(`subtab-${t}`).classList.toggle("hidden", t !== tab);
-        });
-        document.getElementById("pitch-overlay-controls").classList.toggle("hidden", tab !== "pitch");
-        updateMatchLab();
-      }
-
-      function downloadFile(filename, content, mime) {
-        const blob = new Blob([content], { type: mime });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      }
+      function downloadFile(name, content, mime) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([content], { type: mime })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
       // ==================== PLAY IN 3D ====================
-      let fixture = null; // set when the match comes from a drafted season instead of the sidebar
-
+      let fixture = null; // set when the match comes from a drafted season instead of the Match page
       function currentFixture() {
         if (fixture) {
           const f = fixture, opp = TXI.db.lineup(f.opp, "4-3-3"), me = ["Your XI", f.xi, f.formation], them = [f.opp, opp, "4-3-3"], p = f.home ? [me, them] : [them, me];
-          return { clubs: p.map((x) => x[0]), lineups: p.map((x) => x[1]), formations: p.map((x) => x[2]), lam: f.lam };
+          return { clubs: p.map((x) => x[0]), lineups: p.map((x) => x[1]), formations: p.map((x) => x[2]), lam: f.lam, fixed: true };
         }
-        const m = inferMatch(state.home, state.away, true), sl = state.sliders, k = state.adjustTarget === "home" ? 0 : 1;
-        const half = (v, span) => 0.5 + v / span / 2; // slider position -> 0..1 team style
-        const styles = [{}, {}];
-        styles[k] = { press: half(sl.shots, 4), tempo: half(sl.shots, 4), direct: half(sl.finish, 1), line: half(sl.def, 2), width: half(sl.corners, 3) };
+        const m = inferMatch(state.home, state.away, true), sl = state.sliders, k = state.adjustTarget === "home" ? 0 : 1, half = (v, span) => 0.5 + v / span / 2; // slider position -> 0..1 team style
+        const styles = [{}, {}]; styles[k] = { press: half(sl.shots, 4), tempo: half(sl.shots, 4), direct: half(sl.finish, 1), line: half(sl.def, 2), width: half(sl.corners, 3) };
         return { clubs: [state.home, state.away], lineups: [state.homeLineup, state.awayLineup].map((l) => l.map((p) => p.fc)), formations: [state.homeFormation, state.awayFormation], lam: [m.lamH, m.lamA], probs: m.probs, styles };
       }
-
       function renderPlaySetup() {
-        const f = currentFixture(), el = (id) => document.getElementById(id), pc = (x) => Math.round(x * 100) + "%";
-        el("play-title").textContent = `${f.clubs[0]} v ${f.clubs[1]}`;
-        el("play-sub").textContent = f.probs
-          ? `The model gives ${f.clubs[0]} ${pc(f.probs[0])}, a draw ${pc(f.probs[1])} and ${f.clubs[1]} ${pc(f.probs[2])}. Change clubs, formations and tactics in the menu on the left.`
-          : `Expected goals from the squad ratings: ${f.lam[0].toFixed(1)} v ${f.lam[1].toFixed(1)}.`;
-        const cur = el("play-side").value; el("play-side").innerHTML = "";
-        [["", "Watch the simulation"], ["0", `Control ${f.clubs[0]}`], ["1", `Control ${f.clubs[1]}`]].forEach(([v, t]) => el("play-side").add(new Option(t, v)));
-        el("play-side").value = cur;
+        const f = currentFixture(), side = $("play-side"), cur = side.value; if (fixture) { renderFixture(f); $("scenario-status").textContent = "One game of your drafted season."; } else updateMatchLab();
+        side.innerHTML = ""; [["", "Watch the simulation"], ["0", `Control ${f.clubs[0]}`], ["1", `Control ${f.clubs[1]}`]].forEach(([v, t]) => side.add(new Option(t, v))); side.value = cur; side.onchange = () => $("play-level-box").classList.toggle("hidden", side.value === ""); side.onchange();
       }
-
       function kickOff() {
-        const el = (id) => document.getElementById(id), side = el("play-side").value;
-        el("play-setup").classList.add("hidden");
-        TXI.play(el("play-stage"), el("play-report"), { ...currentFixture(), side: side === "" ? null : +side, minutes: +el("play-min").value, time: el("play-time").value }, () => el("play-setup").classList.remove("hidden"));
-        el("play-stage").scrollIntoView({ block: "start" });
+        const side = $("play-side").value, back = () => { $("play-setup").classList.remove("hidden"); $("fixture").classList.remove("hidden"); $("play-stage").innerHTML = ""; };
+        $("play-setup").classList.add("hidden"); $("fixture").classList.add("hidden");
+        TXI.play($("play-stage"), $("play-report"), { ...currentFixture(), side: side === "" ? null : +side, minutes: +$("play-min").value, time: $("play-time").value, level: +$("play-level").value }, back); scrollTo(0, 0);
+      }
+      /** always starts from a clean page: a match that is running or finished is closed first */
+      function show(v) {
+        TXI.leave(); $("play-stage").innerHTML = ""; $("play-report").innerHTML = ""; $("play-setup").classList.remove("hidden"); state.view = v; document.querySelectorAll(".top-nav-btn").forEach((b) => (b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+        ["match", "play", "draft", "season", "diagnostics"].forEach((id) => $(`view-${id}`).classList.toggle("hidden", id !== v)); $("fixture").classList.toggle("hidden", v !== "match" && v !== "play"); $("play-this-btn").classList.toggle("hidden", v === "play"); $("export-brief-btn").classList.toggle("hidden", v !== "match"); if (v !== "play") fixture = null;
+        if (v === "season") renderSeason(); else if (v === "diagnostics") renderDiagnostics(); else if (v === "play") renderPlaySetup(); else if (v === "match") updateMatchLab(); else if (!$("view-draft").childElementCount) TXI.mountDraft($("view-draft"), TXI.db, (f) => { fixture = f; show("play"); scrollTo(0, 0); });
       }
 
       function init() {
-        const hSel = document.getElementById("home-select");
-        const aSel = document.getElementById("away-select");
-        const sSel = document.getElementById("sim-team-select");
-
-        const M = DATA.meta, T = DATA.metrics, cm = T.logreg_test.confusion_matrix, put = (id, t) => (document.getElementById(id).textContent = t);
-        put("meta-mw", `Matchweek ${Math.max(...ORDER.map((t) => TEAMS[t].season2627.played))}, 2026/27`); put("meta-n", `${M.total_matches.toLocaleString("en")} matches`);
-        put("meta-date", new Date(M.latest_match_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }));
-        put("meta-train", `Trained on ${M.train_matches.toLocaleString("en")} matches (2023/24 to 2025/26), then tested on ${M.test_matches} matches of 2026/27 it had never seen`);
-        const draws = cm[1].reduce((a, b) => a + b, 0);
-        put("meta-draws", `${draws} of ${M.test_matches} test matches were draws (${((100 * draws) / M.test_matches).toFixed(0)}%), which no model calls well. Log-loss (${T.logreg_test.log_loss.toFixed(4)} against ${T.baseline_test.log_loss.toFixed(4)} for the baseline) is the fairer score: it checks the percentages, not only the pick.`);
-
-        ORDER.forEach((tName) => {
-          const label = `#${TEAMS[tName].season2627.pos} ${tName} (${TEAMS[tName].season2627.pts} pts)`;
-          hSel.add(new Option(label, tName));
-          aSel.add(new Option(label, tName));
-          sSel.add(new Option(label, tName));
+        const M = DATA.meta, T = DATA.metrics, cm = T.logreg_test.confusion_matrix, draws = cm[1].reduce((a, b) => a + b, 0), H = $("home-select"), A = $("away-select"), S = $("sim-team-select");
+        $("scenario-status").dataset.note = `Based on ${M.total_matches.toLocaleString("en")} matches up to ${new Date(M.latest_match_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, matchweek ${Math.max(...ORDER.map((t) => TEAMS[t].season2627.played))}. Click a club's name to change it.`;
+        $("meta-train").textContent = `It learned from ${M.train_matches.toLocaleString("en")} matches (2023/24 to 2025/26) and was then tested on ${M.test_matches} matches of 2026/27 that it had never seen. ${T.logreg_test.log_loss > T.elo_only_test.log_loss ? "So far this season, team strength alone predicts slightly better, so treat the other facts as a way to understand a match, not as a sure advantage." : "It predicts better than team strength alone."}`;
+        $("meta-draws").textContent = `${draws} of the ${M.test_matches} test matches were draws (${((100 * draws) / M.test_matches).toFixed(0)}%). A draw is almost never the single most likely result, so look at the percentages and not only at the pick.`;
+        [...ORDER].sort().forEach((t) => [H, A, S].forEach((s) => s.add(new Option(t, t)))); H.value = state.home; A.value = state.away; S.value = state.simTeam;
+        Object.keys(FORMATIONS).forEach((f) => ["home", "away"].forEach((s) => $(s + "-formation").add(new Option(f, f)))); $("home-formation").value = state.homeFormation; $("away-formation").value = state.awayFormation;
+        const pick = (s, o, el, ot) => el.addEventListener("change", () => { const both = el.value === state[o]; if (both) { state[o] = state[s]; ot.value = state[o]; } state[s] = el.value; syncLineups(s === "home" || both, s === "away" || both); updateMatchLab(); }); pick("home", "away", H, A); pick("away", "home", A, H);
+        for (const s of ["home", "away"]) $(s + "-formation").addEventListener("change", (e) => { state[s + "Formation"] = e.target.value; syncLineups(s === "home", s === "away"); updateMatchLab(); });
+        $("swap-btn").addEventListener("click", () => { for (const k of ["", "Lineup", "Formation"]) [state["home" + k], state["away" + k]] = [state["away" + k], state["home" + k]]; H.value = state.home; A.value = state.away; $("home-formation").value = state.homeFormation; $("away-formation").value = state.awayFormation; updateMatchLab(); });
+        for (const s of ["home", "away"]) $(`target-${s}-btn`).addEventListener("click", () => { state.adjustTarget = s; for (const q of ["home", "away"]) $(`target-${q}-btn`).setAttribute("aria-pressed", q === s); updateMatchLab(); });
+        const SL = { shots: (v) => `${v} shots`, finish: (v) => `${v} goals per match`, def: (v) => `${v} shots on target allowed`, corners: (v) => `${v} corners` }, label = (k) => { const v = state.sliders[k]; $("val-" + k).textContent = v ? SL[k]((v > 0 ? "+" : "") + v.toFixed(1)) : "Normal"; };
+        for (const k in SL) { label(k); $("slider-" + k).addEventListener("input", (e) => { state.sliders[k] = +e.target.value; label(k); updateMatchLab(); }); }
+        $("reset-sliders-btn").addEventListener("click", () => { for (const k in SL) { state.sliders[k] = 0; $("slider-" + k).value = 0; label(k); } updateMatchLab(); });
+        $("reset-xi-btn").addEventListener("click", () => { syncLineups(true, true); updateMatchLab(); showToast("Both line-ups are back to the usual team"); });
+        document.querySelectorAll(".subtab-btn").forEach((b) => b.addEventListener("click", () => switchSubtab(b.dataset.subtab)));
+        document.querySelectorAll(".top-nav-btn").forEach((b) => b.addEventListener("click", () => { fixture = null; show(b.dataset.view); scrollTo(0, 0); }));
+        S.addEventListener("change", () => { state.simTeam = S.value; renderSeason(); }); $("run-sim-btn").addEventListener("click", () => { runSeason(); renderSeason(); });
+        const row = (e) => { const tr = e.target.closest("tr[data-sim-team]"); if (!tr || (e.key && e.key !== "Enter")) return; S.value = state.simTeam = tr.dataset.simTeam; renderSeason(); if (e.key) document.querySelector("#standings-body tr.on").focus(); }; $("standings-body").addEventListener("click", row); $("standings-body").addEventListener("keydown", row);
+        $("play-go").addEventListener("click", kickOff); $("play-this-btn").addEventListener("click", () => { show("play"); $("play-go").focus({ preventScroll: true }); });
+        $("export-brief-btn").addEventListener("click", () => {
+          const c = inferMatch(state.home, state.away, true), n = (x) => (x * 100).toFixed(1) + "%", xi = (s) => state[s + "Lineup"].map((p, i) => `  ${FORMATIONS[state[s + "Formation"]].labels[i].padEnd(4)} ${p.fc.name} (${p.fc.ovr})`).join("\n");
+          downloadFile(`${state.home} v ${state.away} match report.txt`, `${state.home} v ${state.away}\n\n${state.home} win ${n(c.probs[0])}, draw ${n(c.probs[1])}, ${state.away} win ${n(c.probs[2])}\nExpected goals ${c.lamH.toFixed(2)} v ${c.lamA.toFixed(2)}\n\nWhat decides it (most important first)\n${[...c.contribs].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map((x) => `  ${FEAT_LABELS[x.key]}: helps ${x.value >= 0 ? state.home : state.away} (${Math.abs(x.value).toFixed(2)})`).join("\n")}\n\n${state.home}, ${state.homeFormation}\n${xi("home")}\n\n${state.away}, ${state.awayFormation}\n${xi("away")}\n\nData up to ${M.latest_match_date}. TouchlineXI.\n`, "text/plain"); showToast("Match report saved");
         });
-        hSel.value = state.home;
-        aSel.value = state.away;
-        sSel.value = state.simTeam;
-
-        hSel.addEventListener("change", () => {
-          if (hSel.value === state.away) { state.away = state.home; aSel.value = state.away; syncLineups(true, true); }
-          else { state.home = hSel.value; syncLineups(true, false); }
-          state.home = hSel.value;
-          syncLineups(true, false);
-          updateMatchLab();
-        });
-        aSel.addEventListener("change", () => {
-          if (aSel.value === state.home) { state.home = state.away; hSel.value = state.home; syncLineups(true, true); }
-          else { state.away = aSel.value; syncLineups(false, true); }
-          state.away = aSel.value;
-          syncLineups(false, true);
-          updateMatchLab();
-        });
-        document.getElementById("home-formation").addEventListener("change", (e) => { state.homeFormation = e.target.value; syncLineups(true, false); updateMatchLab(); });
-        document.getElementById("away-formation").addEventListener("change", (e) => { state.awayFormation = e.target.value; syncLineups(false, true); updateMatchLab(); });
-        document.getElementById("pitch-overlay").addEventListener("change", (e) => { state.overlay = e.target.value; renderPitch(); });
-
-        document.getElementById("swap-btn").addEventListener("click", () => {
-          const tmp = state.home; state.home = state.away; state.away = tmp;
-          const tmpL = state.homeLineup; state.homeLineup = state.awayLineup; state.awayLineup = tmpL;
-          const tmpF = state.homeFormation; state.homeFormation = state.awayFormation; state.awayFormation = tmpF;
-          document.getElementById("home-formation").value = state.homeFormation; document.getElementById("away-formation").value = state.awayFormation;
-          hSel.value = state.home; aSel.value = state.away;
-          state.selectedSlot = null;
-          updateMatchLab();
-        });
-
-        document.querySelectorAll(".preset-btn").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const [h, a] = btn.getAttribute("data-preset").split("|");
-            state.home = h; state.away = a;
-            hSel.value = h; aSel.value = a;
-            syncLineups(true, true);
-            updateMatchLab();
-          });
-        });
-
-        document.getElementById("target-home-btn").addEventListener("click", () => {
-          state.adjustTarget = "home";
-          document.getElementById("target-home-btn").className = "px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500 text-slate-950 transition";
-          document.getElementById("target-away-btn").className = "px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-400 hover:text-white transition";
-          updateMatchLab();
-        });
-        document.getElementById("target-away-btn").addEventListener("click", () => {
-          state.adjustTarget = "away";
-          document.getElementById("target-away-btn").className = "px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-500 text-slate-950 transition";
-          document.getElementById("target-home-btn").className = "px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-400 hover:text-white transition";
-          updateMatchLab();
-        });
-
-        const bindSlider = (id, key, valId, fmt) => {
-          const el = document.getElementById(id);
-          el.addEventListener("input", () => {
-            state.sliders[key] = parseFloat(el.value);
-            document.getElementById(valId).textContent = fmt(state.sliders[key]);
-            updateMatchLab();
-          });
-        };
-        bindSlider("slider-shots", "shots", "val-shots", (v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} shots`);
-        bindSlider("slider-finish", "finish", "val-finish", (v) => `${v > 0 ? "+" : ""}${v.toFixed(2)} g/90`);
-        bindSlider("slider-def", "def", "val-def", (v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} SOT`);
-        bindSlider("slider-corners", "corners", "val-corners", (v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} cor`);
-
-        document.getElementById("reset-sliders-btn").addEventListener("click", () => {
-          state.sliders = { shots: 0, finish: 0, def: 0, corners: 0 };
-          ["slider-shots", "slider-finish", "slider-def", "slider-corners"].forEach((id) => (document.getElementById(id).value = 0));
-          document.getElementById("val-shots").textContent = "0.0 shots";
-          document.getElementById("val-finish").textContent = "0.00 g/90";
-          document.getElementById("val-def").textContent = "0.0 SOT";
-          document.getElementById("val-corners").textContent = "0.0 cor";
-          updateMatchLab();
-          showToast("Simulation reset to baseline");
-        });
-
-        document.querySelectorAll(".subtab-btn").forEach((btn) => {
-          btn.addEventListener("click", () => switchSubtab(btn.getAttribute("data-subtab")));
-        });
-        document.getElementById("jump-explain-btn").addEventListener("click", () => switchSubtab("explain"));
-
-        document.querySelectorAll(".top-nav-btn").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const v = btn.getAttribute("data-view");
-            state.view = v;
-            document.querySelectorAll(".top-nav-btn").forEach((b) => {
-              const active = b.getAttribute("data-view") === v;
-              b.className = `top-nav-btn px-3 py-1 rounded-lg text-xs font-semibold transition ${active ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white"}`;
-            });
-            TXI.leave(); document.getElementById("play-stage").innerHTML = "";
-            ["match", "play", "draft", "season", "diagnostics"].forEach((id) => {
-              document.getElementById(`view-${id}`).classList.toggle("hidden", id !== v);
-            });
-            if (v === "season") { renderStandings(); runSeasonSim(); }
-            else if (v === "diagnostics") { renderDiagnostics(); }
-            else if (v === "play") { fixture = null; renderPlaySetup(); }
-            else if (v === "draft") { if (!document.getElementById("view-draft").childElementCount) TXI.mountDraft(document.getElementById("view-draft"), TXI.db, (f) => { document.getElementById("nav-play").click(); fixture = f; renderPlaySetup(); }); }
-            else { updateMatchLab(); }
-          });
-        });
-
-        sSel.addEventListener("change", () => { state.simTeam = sSel.value; renderStandings(); runSeasonSim(); });
-        document.getElementById("run-sim-btn").addEventListener("click", () => {
-          runSeasonSim();
-          showToast(`Simulated 1,000 rest-of-season runs for ${state.simTeam}`);
-        });
-
-        document.getElementById("play-go").addEventListener("click", kickOff);
-        document.getElementById("play-this-btn").addEventListener("click", () => document.getElementById("nav-play").click());
-
-        document.getElementById("export-brief-btn").addEventListener("click", () => {
-          const curr = inferMatch(state.home, state.away, true);
-          const payload = {
-            app: "TouchlineXI",
-            match: `${state.home} vs ${state.away}`,
-            formations: { home: state.homeFormation, away: state.awayFormation },
-            tactical_adjustments: { target: state.adjustTarget, ...state.sliders },
-            probabilities: {
-              home_win: Number((curr.probs[0] * 100).toFixed(2)),
-              draw: Number((curr.probs[1] * 100).toFixed(2)),
-              away_win: Number((curr.probs[2] * 100).toFixed(2))
-            },
-            expected_goals: { home: Number(curr.lamH.toFixed(2)), away: Number(curr.lamA.toFixed(2)) },
-            feature_attributions: curr.contribs
-          };
-          downloadFile(`TouchlineXI_${state.home}_vs_${state.away}_brief.json`.replace(/\s+/g, "_"), JSON.stringify(payload, null, 2), "application/json");
-          showToast("Downloaded TouchlineXI scouting brief (JSON)");
-        });
-
-        document.getElementById("export-csv-btn").addEventListener("click", () => {
-          const header = "Pos,Team,GP,W,D,L,GF,GA,GD,Pts,xG_pg,xGA_pg,Shots_pg,SOT_pg,Corners_pg,Elo\n";
-          const body = ORDER.map((tName) => {
-            const s = TEAMS[tName].season2627;
-            return [s.pos, `"${tName}"`, s.played, s.w, s.d, s.l, s.gf, s.ga, s.gd, s.pts, s.xg_pg, s.xga_pg, s.shots_pg, s.sot_pg, s.corners_pg, TEAMS[tName].elo].join(",");
-          }).join("\n");
-          downloadFile("TouchlineXI_PL_2026_27_stats.csv", header + body, "text/csv");
-          showToast("Downloaded 2026/27 Premier League team stats (CSV)");
-        });
-
-        document.getElementById("reset-xi-btn").addEventListener("click", () => {
-          syncLineups(true, true);
-          updateMatchLab();
-          showToast("Reset both starting XIs to natural positions");
-        });
-        syncLineups(true, true);
-        bindPitchDragEvents();
-        updateMatchLab();
+        $("export-csv-btn").addEventListener("click", () => { const K = ["pos", "played", "w", "d", "l", "gf", "ga", "gd", "pts", "xg_pg", "xga_pg", "shots_pg", "sot_pg", "corners_pg"]; downloadFile("Premier League 2026-27 table.csv", ["club," + K.join(",") + ",elo,expected_points", ...ORDER.map((t) => [`"${t}"`, ...K.map((k) => TEAMS[t].season2627[k]), TEAMS[t].elo, season[t].mean.toFixed(1)].join(","))].join("\n"), "text/csv"); });
+        TXI.tips($("sim-chart")); syncLineups(true, true); bindPitchDragEvents(); updateMatchLab();
       }
-
       window.addEventListener("DOMContentLoaded", init);
     })();
   </script>

@@ -33,9 +33,8 @@ export class BodyKit {
     for (const [name, c] of Object.entries(m.clips))
       this.clips[name] = { ...c, q: Float32Array.from(get("q", c.q), (v) => v / 32767), hip: Float32Array.from(get("hip", c.hip), (v) => v / 10000) };
     this.tex = data.tex;
-    for (const k of ["walk", "jog", "sprint"]) this.analyseGait(this.clips[k]);
     // mirrored copies so left-footed players really kick with the left foot
-    for (const k of Object.keys(this.clips)) if (k.startsWith("kick")) this.clips[k + "L"] = this.mirror(this.clips[k]);
+    for (const k of Object.keys(this.clips)) if (k.startsWith("kick") || k === "side") this.clips[k + "L"] = this.mirror(this.clips[k]);
   }
   async loadTextures(renderer) {
     const L = new THREE.TextureLoader(), an = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -51,14 +50,6 @@ export class BodyKit {
       for (let i = 0; i < n; i++) { const a = (f * n + i) * 4, s = (f * n + sw[i]) * 4; q[a] = c.q[s]; q[a + 1] = -c.q[s + 1]; q[a + 2] = -c.q[s + 2]; q[a + 3] = c.q[s + 3]; }
     }
     return { ...c, q, hip, foot: "L" };
-  }
-  // find the stride speed of a loop (how fast the planted foot travels backwards) and where the left foot is furthest forward
-  analyseGait(c) {
-    const pose = new Pose(this), L = this.b.toeL, R = this.b.toeR, z = [], y = [];
-    for (let f = 0; f < c.n; f++) { this.sample(c, f / c.fps, pose); pose.solve(); z.push([pose.p[L * 3 + 2], pose.p[R * 3 + 2]]); y.push([pose.p[L * 3 + 1], pose.p[R * 3 + 1]]); }
-    let sum = 0, k = 0;
-    for (const s of [0, 1]) { const lo = Math.min(...y.map((v) => v[s])); for (let f = 0; f < c.n; f++) { const g = (f + 1) % c.n; if (y[f][s] < lo + 0.025 && y[g][s] < lo + 0.025) { sum += (z[f][s] - z[g][s]) * c.fps; k++; } } }
-    c.speed = Math.max(0.8, sum / Math.max(k, 1)); c.lead = z.reduce((a, v, f) => (v[0] - v[1] > z[a][0] - z[a][1] ? f : a), 0) / c.n; c.dur = c.n / c.fps;
   }
   sample(c, t, pose) { // writes clip c at time t into pose.q / pose.hip
     const n = this.NB * 4; let f = t * c.fps;
@@ -130,7 +121,20 @@ export class Pose {
 }
 const turn_ = new Float32Array(4);
 
+// ---- keeping a foot where it is planted: bends the knee and swings the leg so that the ankle reaches (x,y,z); the foot keeps its own angle to the ground
+const V = (a, i) => [a[i], a[i + 1], a[i + 2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a) => Math.sqrt(dot(a, a));
+const rotv = (q, v) => { const [x, y, z, w] = q, t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])]; return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]]; };
+const mul = (a, b) => { const o = [0, 0, 0, 1]; qmul(o, 0, a, 0, b, 0); return o; }, conj = (q) => [-q[0], -q[1], -q[2], q[3]], about = (n, a) => { const l = len(n) || 1, s = Math.sin(a / 2) / l; return [n[0] * s, n[1] * s, n[2] * s, Math.cos(a / 2)]; }, Q4 = (a, i) => [a[i], a[i + 1], a[i + 2], a[i + 3]];
+function legTo(P, thigh, shin, foot, target, footQ) {
+  const { w, p, q } = P, H = V(p, thigh * 3), K = V(p, shin * 3), A = V(p, foot * 3), a = sub(K, H), b = sub(A, K), l1 = len(a), l2 = len(b), T = sub(target, H), d = Math.min(len(T), (l1 + l2) * 0.997), n = cross(a, b), bend = Math.acos(clamp(dot(a, b) / (l1 * l2), -1, 1)), want = Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+  const R = about(len(n) > 1e-4 ? n : [1, 0, 0], want - bend), leg = sub([K[0] + 0, K[1], K[2]], H), b2 = rotv(R, b), r = [leg[0] + b2[0], leg[1] + b2[1], leg[2] + b2[2]], ax = cross(r, T), S = about(len(ax) > 1e-6 ? ax : [1, 0, 0], Math.atan2(len(ax), dot(r, T)));
+  const wt = mul(S, Q4(w, thigh * 4)), ws = mul(S, mul(R, Q4(w, shin * 4))), par = Q4(w, P.kit.parents[thigh] * 4), put = (o, i) => { q[i] = o[0]; q[i + 1] = o[1]; q[i + 2] = o[2]; q[i + 3] = o[3]; };
+  put(mul(conj(par), wt), thigh * 4); put(mul(conj(wt), ws), shin * 4); put(mul(conj(ws), footQ), foot * 4);
+}
+
 // ---- materials
+// soft light around the edges: skin lets light through, cloth has a fine fuzz. Without it bodies look like plastic
+const RIM = (k) => `{ float rim=1.-saturate(dot(normal,normalize(vViewPosition))); outgoingLight+=diffuseColor.rgb*rim*rim*rim*${k}; }\n#include <opaque_fragment>`;
 const skinCompile = (u) => (s) => {
   Object.assign(s.uniforms, u);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMask; varying vec4 vMask;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMask=aMask;\ntransformed+=normal*uGlove.a*aMask.z*.006+normal*uSleeve.a*aMask.w*.008;").replace("void main() {", "uniform vec4 uGlove; uniform vec4 uSleeve;\nvoid main() {");
@@ -142,7 +146,7 @@ const skinCompile = (u) => (s) => {
       diffuseColor.rgb=mix(diffuseColor.rgb,uScalp.rgb*grain,clamp(vMask.y*uScalp.a,0.,1.));
       float slv=smoothstep(.45,.55,vMask.w)*(1.-smoothstep(.3,.5,vMask.z))*uSleeve.a;
       diffuseColor.rgb=mix(diffuseColor.rgb,uSleeve.rgb,slv);
-      diffuseColor.rgb=mix(diffuseColor.rgb,uGlove.rgb,smoothstep(.3,.5,vMask.z)*uGlove.a);`);
+      diffuseColor.rgb=mix(diffuseColor.rgb,uGlove.rgb,smoothstep(.3,.5,vMask.z)*uGlove.a);`).replace("#include <opaque_fragment>", RIM(".34"));
 };
 const V4 = (hex, a) => { const c = new THREE.Color(hex); return { value: new THREE.Vector4(c.r, c.g, c.b, a) }; };
 
@@ -150,17 +154,19 @@ export class PlayerModel {
   constructor(kit, look, kitTexture) {
     this.kit = kit; this.root = new THREE.Group(); this.pose = new Pose(kit); this.tmp = new Pose(kit);
     const dummy = kit.bones.map(() => new THREE.Bone()); this.skel = new THREE.Skeleton(dummy, dummy.map(() => new THREE.Matrix4()));
+    this.skel.computeBoneTexture(); // three.js would do this at the first drawing and change the size of the array, after the replay has already copied it
     this.skel.update = () => { if (this.skel.boneTexture) this.skel.boneTexture.needsUpdate = true; };
     const f = look.scale || 1; this.scale = f; this.root.scale.setScalar(f);
     const u = { uTint: { value: new THREE.Color(...(look.tint || [1, 1, 1])) }, uBeard: V4(look.hairColor, look.beard || 0), uScalp: look.hair === "bald" ? V4(look.scalpSkin || "#a9765a", 0.9) : V4(look.hairColor, look.hair === "none" ? 0.92 : 0.8), uGlove: V4(look.gloves || "#ffffff", look.gloves ? 1 : 0), uSleeve: V4(look.sleeves || "#ffffff", look.sleeves ? 1 : 0) };
     const skin = new THREE.MeshStandardMaterial({ map: kit.skinTex[look.skin || 0], roughness: 0.62, envMapIntensity: 0.55 }); skin.onBeforeCompile = skinCompile(u); skin.customProgramCacheKey = () => "txi-skin";
     const cloth = new THREE.MeshStandardMaterial({ map: kitTexture, normalMap: kit.clothN, normalScale: new THREE.Vector2(1.5, -1.5), roughness: 0.82, side: THREE.DoubleSide, envMapIntensity: 0.6 });
-    const uTrim = { value: new THREE.Color(look.trim || "#ffffff") };
+    const uTrim = { value: new THREE.Color(look.trim || "#ffffff") }, uFl = (this.uFl = { value: new THREE.Vector2(0, 0) }); // x: how much the cloth moves, y: time
     cloth.onBeforeCompile = (s) => {
-      s.uniforms.uTrim = uTrim; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMask; varying vec4 vMask;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMask=aMask;");
+      s.uniforms.uTrim = uTrim; s.uniforms.uFl = uFl; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMask; varying vec4 vMask; uniform vec2 uFl;").replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
+        float loose=uFl.x*smoothstep(1.42,1.05,position.y)*smoothstep(.44,.56,position.y), w1=position.y*34.+position.x*19.+uFl.y*12., w2=position.y*19.-position.z*26.-uFl.y*8.; objectNormal+=vec3(cos(w2)*.35,cos(w1)*.5,-cos(w2)*.35)*loose;`).replace("#include <begin_vertex>", "#include <begin_vertex>\nvMask=aMask; transformed+=normal*(sin(w1)+sin(w2))*.0065*loose;"); // shirt and shorts ripple when he runs
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vMask; uniform vec3 uTrim;").replace("#include <map_fragment>", `#include <map_fragment>
-        float e=max(vMask.x,vMask.y), w=fwidth(e)+1e-4; diffuseColor.rgb=mix(diffuseColor.rgb,uTrim*(gl_FrontFacing?1.:.45),smoothstep(.5-w,.5+w,e));
-        if(!gl_FrontFacing) diffuseColor.rgb*=.55;`);
+        float e=max(vMask.x,vMask.y*.68), w=fwidth(e)+1e-4; diffuseColor.rgb=mix(diffuseColor.rgb,uTrim*(gl_FrontFacing?1.:.45),smoothstep(.5-w,.5+w,e));
+        if(!gl_FrontFacing) diffuseColor.rgb*=.55;`).replace("#include <opaque_fragment>", RIM(".28"));
     }; cloth.customProgramCacheKey = () => "txi-cloth";
     const hc = new THREE.Color(look.hairColor).multiplyScalar(4.2);
     const hair = new THREE.MeshStandardMaterial({ map: kit.hairTex, color: hc, alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.68, envMapIntensity: 0.5 });
@@ -170,51 +176,72 @@ export class PlayerModel {
       m.bindMode = THREE.DetachedBindMode; m.bind(this.skel, new THREE.Matrix4()); m.userData.lods = lods; m.castShadow = p !== hairPart || hairPart !== "hair_none"; m.receiveShadow = p === "kit";
       m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.7); m.computeBoundingSphere = () => {}; this.root.add(m); return m;
     });
-    this.lod = 0; this.phase = Math.random(); this.act = null; this.actW = 0; this.idleT = Math.random() * 5; this.lookYaw = 0; this.hipYaw = 0; this.lean = 0; this.bank = 0; this.v = 0;
+    this.lod = 0; this.phase = Math.random(); this.act = null; this.actW = 0; this.idleT = Math.random() * 5; this.lookYaw = 0; this.hipYaw = 0; this.lean = 0; this.bank = 0; this.v = 0; this.sway = 0; this.wSide = 0; this.wBack = 0; this.tmp2 = new Pose(kit); this.feet = [0, 1].map(() => ({ on: false, x: 0, z: 0, dx: 0, dz: 0 }));
   }
   setLod(k) { if (k === this.lod) return; this.lod = k; for (const m of this.meshes) m.geometry = m.userData.lods[k]; }
   // one-shot action: {clip, from, to, rate, fadeIn, fadeOut, mask, onDone}
-  play(name, o = {}) { const c = this.kit.clips[name]; this.prev = this.act && this.actW > 0.05 ? this.act : null; this.act = { c, name, t: o.from || 0, to: o.to ?? (c.n - 1) / c.fps, rate: o.rate || 1, fi: o.fadeIn ?? 0.1, fo: o.fadeOut ?? 0.18, hold: o.hold || 0, mask: o.mask || null, age: 0, loop: !!o.loop, y: o.y }; }
+  play(name, o = {}) { const c = this.kit.clips[name]; this.prev = this.act && this.actW > 0.05 ? this.act : null; this.act = { c, name, t: o.from || 0, to: o.to ?? (c.n - 1) / c.fps, rate: o.rate || 1, fi: o.fadeIn ?? 0.1, fo: o.fadeOut ?? 0.18, hold: o.hold || 0, mask: o.mask || null, age: 0, loop: !!o.loop, y: o.y, next: o.next }; }
   stop(fade = 0.2) { if (this.act) { this.act.loop = false; this.act.hold = 0; this.act.fo = fade; this.act.to = Math.min(this.act.to, this.act.t); } }
-  /** s: {speed, moveYaw (relative to facing), look (relative yaw), dt, ready, dive:{k,side,h}, accel} */
+  /** which two strides to mix at this speed: walk, jog, run, fast run or sprint; every one is indexed by the same phase */
+  gait(v) { const C = this.kit.clips, G = this.kit.gaits || (this.kit.gaits = ["walk", "jog", "run", "fast", "sprint"].map((k) => C[k])); let i = 0; while (i < G.length - 2 && v > G[i + 1].speed) i++; const a = G[i], b = G[i + 1]; return { a, b, k: smooth(0, 1, (v - a.speed) / (b.speed - a.speed)) }; }
+  /** s: {speed, phase (0-1, from the distance covered), moveYaw (relative to facing), look (relative yaw), dt, ready, dive:{k,side,h}, tackle, accel, turn, x, z, yaw (where the body stands)} */
   update(s) {
-    const K = this.kit, { walk, jog, sprint, idle, ready } = K.clips, P = this.pose, T = this.tmp, dt = s.dt, B = K.b;
-    this.v += (s.speed - this.v) * Math.min(1, dt * 12); const v = this.v / this.scale;
-    // ---- locomotion: phase-matched walk / jog / sprint, played at the rate that keeps the planted foot still
-    let my = s.moveYaw || 0, back = Math.abs(my) > 1.9; if (back) my -= Math.sign(my) * Math.PI; my = clamp(my, -1.15, 1.15);
-    this.hipYaw += (my * smooth(0.3, 1.5, v) - this.hipYaw) * Math.min(1, dt * 9);
-    let a = jog, b = sprint, k = smooth(jog.speed, sprint.speed * 1.02, v);
-    if (v < jog.speed) { a = walk; b = jog; k = smooth(walk.speed * 1.1, jog.speed * 0.92, v); }
-    const cyc = (a.speed * a.dur) * (1 - k) + (b.speed * b.dur) * k; // metres per cycle
-    this.phase = (this.phase + ((back ? -1 : 1) * v * dt) / Math.max(cyc, 0.6) + 1) % 1;
-    K.sample(a, (this.phase + a.lead) * a.dur, P); K.sample(b, (this.phase + b.lead) * b.dur, T); P.blend(T, k);
-    this.idleT += dt; const wi = 1 - smooth(0.12, 1.0, v);
+    const K = this.kit, { idle, ready, back, side, sideL } = K.clips, P = this.pose, T = this.tmp, dt = s.dt, B = K.b, NP = 40;
+    this.v += (s.speed - this.v) * Math.min(1, dt * 14); const v = this.v / this.scale, my = clamp(s.moveYaw || 0, -Math.PI, Math.PI), am = Math.abs(my), ease = Math.min(1, dt * 9);
+    // ---- locomotion. Forward strides turn the hips up to 50 degrees; beyond that he shuffles sideways or backpedals
+    this.wSide += (smooth(0.85, 1.25, am) * (1 - smooth(1.95, 2.35, am)) * smooth(0.5, 1.4, v) * (1 - smooth(3.6, 4.8, v)) - this.wSide) * ease; this.wBack += (smooth(1.95, 2.35, am) - this.wBack) * ease;
+    const hip = am > 2.1 ? my - Math.sign(my) * Math.PI : clamp(my, -1.2, 1.2) * (1 - this.wSide); this.hipYaw += (hip * smooth(0.3, 1.5, v) - this.hipYaw) * ease;
+    let ph = s.phase; if (ph === undefined) ph = this.phase = (this.phase + (v * dt) / (0.8 + 0.52 * v - 0.0156 * v * v)) % 1; const g = this.gait(v), f = ph * NP; K.sample(g.a, f / NP, P); if (g.k > 0) { K.sample(g.b, f / NP, T); P.blend(T, g.k); }
+    if (this.wBack > 0.01) { const slow = 1 - smooth(1.2, 2.4, v); K.sample(K.clips.jog, 1 - f / NP, T); if (slow > 0) { const J = this.tmp2; K.sample(back, f / NP, J); T.blend(J, slow); } P.blend(T, this.wBack); }
+    if (this.wSide > 0.01) { K.sample(my > 0 ? sideL : side, f / NP, T); P.blend(T, this.wSide * 0.9); }
+    this.idleT += dt; const wi = 1 - smooth(0.15, 1.1, v);
     if (wi > 0) { K.sample(idle, this.idleT, T); P.blend(T, wi); }
-    if (s.ready) { K.sample(ready, this.idleT, T); P.blend(T, 0.55 * s.ready * (1 - 0.6 * smooth(1, 4, v))); }
-    // legs follow the direction of travel, chest keeps facing play
-    P.turn(0, 0, 1, 0, this.hipYaw, true); P.turn(B.spine, 0, 1, 0, -this.hipYaw * 0.5); P.turn(B.chest, 0, 1, 0, -this.hipYaw * 0.5);
+    if (s.ready) { K.sample(ready, this.idleT, T); P.blend(T, 0.5 * s.ready * (1 - 0.75 * smooth(0.8, 3, v))); }
+    P.turn(0, 0, 1, 0, this.hipYaw, true); P.turn(B.spine, 0, 1, 0, -this.hipYaw * 0.5); P.turn(B.chest, 0, 1, 0, -this.hipYaw * 0.5); // legs follow the direction of travel, chest keeps facing play
     // ---- one-shot action
     const A = this.act;
     if (A) {
       A.age += dt; A.t += dt * A.rate; if (A.loop && A.t > A.to) A.t -= A.to;
-      let out = 1; if (!A.loop && A.t > A.to) { const over = A.t - A.to; out = 1 - smooth(A.hold, A.hold + A.fo, over); if (over > A.hold + A.fo) this.act = null; }
+      let out = 1; if (!A.loop && A.t > A.to) { const over = A.t - A.to; out = 1 - smooth(A.hold, A.hold + A.fo, over); if (A.next && over > A.hold) { this.play(...A.next); this.act.age = this.act.fi; out = 1; } if (over > A.hold + A.fo && !A.next) this.act = null; }
       this.actW = Math.min(smooth(0, A.fi, A.age), out); K.sample(A.c, Math.min(A.t, A.to), T); if (A.y !== undefined) T.hip[1] = A.y;
       T.hip[0] = T.hip[2] = 0; P.blend(T, this.actW, A.mask);
     } else this.actW = 0;
+    if (s.tackle) this.lunge(P, s.tackle);
     // ---- head and chest follow the ball
-    const look = clamp(s.look || 0, -1.25, 1.25) * (1 - this.actW * 0.8); this.lookYaw += (look - this.lookYaw) * Math.min(1, dt * 7);
+    const look = clamp((s.look || 0) - clamp((s.turn || 0) * 0.3, -0.5, 0.5) * smooth(1, 3, v), -1.25, 1.25) * (1 - this.actW * 0.8); // the head goes into a turn first
+     this.lookYaw += (look - this.lookYaw) * Math.min(1, dt * 7);
     P.turn(B.chest, 0, 1, 0, this.lookYaw * 0.22); P.turn(B.neck, 0, 1, 0, this.lookYaw * 0.33); P.turn(B.head, 0, 1, 0, this.lookYaw * 0.45); P.turn(B.head, 1, 0, 0, (s.lookDown || 0) * (1 - this.actW));
     if (s.dive) this.dive(P, s.dive);
     if (s.arms) { const r = s.arms; P.turn(B.uarmL, 0, 0, 1, r, true); P.turn(B.uarmR, 0, 0, 1, -r, true); }
-    P.solve(); P.write(this.skel.boneMatrices);
-    // ---- lean into acceleration and turns
-    this.lean += (clamp((s.accel || 0) * 0.022, -0.16, 0.2) - this.lean) * Math.min(1, dt * 6); this.bank += (clamp((s.turn || 0) * 0.02, -0.24, 0.24) - this.bank) * Math.min(1, dt * 6);
+    P.solve();
+    if (!s.dive && !s.floor && this.actW < 0.3) { const low = Math.min(P.p[B.toeL * 3 + 1], P.p[B.toeR * 3 + 1]) - K.heads[B.toeL * 3 + 1]; if (low < 0) { P.hip[1] -= low; for (let i = 1; i < P.p.length; i += 3) P.p[i] -= low; } } // no foot below the grass
+    // ---- weight: the body leans into acceleration and turns while the feet stay where they are; a planted foot does not slide
+    const busy = s.dive || this.actW > 0.3 || s.floor || s.tackle, lean = clamp((s.accel || 0) * 0.026, -0.17, 0.2), bank = clamp(Math.atan(((s.turn || 0) * this.v) / 9.81) * 0.55 + (this.sway || 0), -0.4, 0.4); this.lean += ((busy ? 0 : lean) - this.lean) * Math.min(1, dt * 7); this.bank += ((busy ? 0 : bank) - this.bank) * Math.min(1, dt * 8); if (this.sway) this.sway *= Math.exp(-dt * 6);
+    if (s.x !== undefined) this.plant(P, s, g, busy, wi);
+    P.write(this.skel.boneMatrices); this.uFl.value.set(0.12 + 0.88 * smooth(1, 6.5, v), this.idleT);
+  }
+  plant(P, s, g, busy, wi) {
+    const B = this.kit.b, c = Math.cos(s.yaw), n = Math.sin(s.yaw), sc = this.scale, dt = s.dt, ix = Math.floor(s.phase * 40) % 40, F = this.feet, tg = [], fq = [], fwd = this.wBack < 0.4 && this.wSide < 0.4 ? (g.k > 0.5 ? g.b : g.a).con : this.wSide >= 0.4 ? this.kit.clips[(s.moveYaw || 0) > 0 ? "sideL" : "side"].con : this.kit.clips.back.con;
+    for (let k = 0; k < 2; k++) {
+      const j = (k ? B.footR : B.footL) * 3, ax = P.p[j], az = P.p[j + 2], wx = s.x + (c * ax + n * az) * sc, wz = s.z + (-n * ax + c * az) * sc, f = F[k], down = !busy && (wi > 0.6 || fwd[k][ix] === "1");
+      if (down) { if (!f.on) { f.on = true; f.x = wx + f.dx; f.z = wz + f.dz; } const dx = f.x - wx, dz = f.z - wz, e = Math.sqrt(dx * dx + dz * dz), m = 0.17; if (e > 0.6) { f.on = false; f.dx = f.dz = 0; } else if (e > m) { f.x = wx + (dx / e) * m; f.z = wz + (dz / e) * m; } if (f.on) { f.dx = f.x - wx; f.dz = f.z - wz; } }
+      else { f.on = false; const r = Math.exp(-dt * 11); f.dx *= r; f.dz *= r; }
+      tg.push([ax + (c * f.dx - n * f.dz) / sc, P.p[j + 1], az + (n * f.dx + c * f.dz) / sc]); fq.push(Q4(P.w, (k ? B.footR : B.footL) * 4));
+    }
+    if (busy && Math.abs(this.lean) + Math.abs(this.bank) < 0.01) return;
+    P.turn(0, 1, 0, 0, this.lean, true); P.turn(0, 0, 0, 1, this.bank, true); P.hip[0] -= Math.sin(this.bank) * P.hip[1]; P.hip[2] += Math.sin(this.lean) * P.hip[1] * 0.6; P.hip[1] *= Math.cos(this.bank) * 0.995; P.solve();
+    if (busy) return; legTo(P, B.thighL, B.shinL, B.footL, tg[0], fq[0]); legTo(P, B.thighR, B.shinR, B.footR, tg[1], fq[1]); P.solve();
+  }
+  lunge(P, t) { // standing tackle: a long low step with the right boot going through the ball. t: seconds since it started
+    const K = this.kit, B = K.b, T = this.tmp, e = smooth(0, 0.13, t) * (1 - smooth(0.24, 0.42, t)); if (e <= 0) return; const set = (b, x) => T.turn(B[b], 1, 0, 0, x, true);
+    K.sample(K.clips.idle, 0, T); set("thighR", -1.0); set("shinR", 0.25); set("footR", -0.35); set("thighL", 0.5); set("shinL", 0.75); set("footL", 0.2); set("spine", 0.35); T.turn(B.uarmL, 0, 0, 1, 0.6, true); T.turn(B.uarmR, 0, 0, 1, -0.5, true);
+    T.solve(); const low = Math.min(T.p[B.toeL * 3 + 1], T.p[B.toeR * 3 + 1]) - K.heads[B.toeL * 3 + 1]; T.hip[1] -= low; P.blend(T, e);
   }
   dive(P, d) { // out: 0-1 back on the feet; k: 0 set -> 1 full stretch -> 2 on the ground; side: +1 = player's left; h: target height
-    const B = this.kit.b, o = 1 - smooth(0, 1, d.out || 0), e = smooth(0, 0.75, d.k) * o, g = smooth(1, 1.6, d.k) * o, s = d.side, tilt = s * e * (1.15 + 0.35 * g) * (1 - 0.35 * d.h);
-    P.turn(0, 0, 0, 1, -tilt, true); P.hip[1] = P.hip[1] * (1 - e) + (0.55 + d.h * 0.5) * e; P.hip[1] = P.hip[1] * (1 - g) + 0.17 * g;
-    const up = 2.3 * e; P.turn(B.uarmL, 0, 0, 1, up + s * 0.18, true); P.turn(B.uarmR, 0, 0, 1, -up + s * 0.18, true);
-    P.turn(B[s > 0 ? "thighR" : "thighL"], 1, 0, 0, -0.75 * e, true); P.turn(B[s > 0 ? "shinR" : "shinL"], 1, 0, 0, 1.0 * e, true); P.turn(B[s > 0 ? "thighL" : "thighR"], 0, 0, 1, 0.2 * s * e, true);
+    const B = this.kit.b, o = 1 - smooth(0, 1, d.out || 0), e = smooth(0, 0.8, d.k) * o, g = smooth(1, 1.6, d.k) * o, push = smooth(0, 0.3, d.k) * (1 - smooth(0.4, 0.9, d.k)) * o, s = d.side, up = d.h * (1 - g), near = s > 0 ? "L" : "R", far = s > 0 ? "R" : "L";
+    P.turn(0, 0, 0, 1, -s * e * (1.38 - 0.55 * up + 0.12 * g), true); P.hip[1] = P.hip[1] * (1 - e) + (0.5 + d.h * 0.62) * e; P.hip[1] = P.hip[1] * (1 - g) + 0.16 * g - 0.16 * push; P.turn(B.spine, 0, 0, 1, -s * 0.18 * e * (1 - g));
+    P.turn(B["uarm" + near], 0, 0, 1, s * 2.95 * e, true); P.turn(B["uarm" + far], 0, 0, 1, -s * 3.2 * e, true); P.turn(B["uarm" + far], 1, 0, 0, -0.35 * e, true); // both hands go to the ball
+    const leg = (b, x, a) => P.turn(B[b], 1, 0, 0, x * a, true); leg("thigh" + near, -0.55, push); leg("shin" + near, 1.0, push); leg("thigh" + far, -0.7, e * (1 - 0.5 * g)); leg("shin" + far, 1.1, e * (1 - 0.4 * g)); leg("thigh" + near, 0.15, e); leg("shin" + near, 0.35, e);
   }
   dispose() { for (const m of this.meshes) { m.userData.lods.forEach((g) => g.dispose()); m.material.dispose(); } this.meshes[1].material.map?.dispose(); this.skel.dispose(); }
 }
