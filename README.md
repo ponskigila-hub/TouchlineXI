@@ -10,7 +10,8 @@ Download or clone the repository and double-click `index.html`. Nothing to insta
 
 ## 3D match and Draft XI
 
-* **Play in 3D**: 22 real players with their own pace, strong and weak foot, play styles and build. Watch, or take control with keyboard or gamepad. Goals come from the ball crossing the line, not from a pre-drawn result.
+* **Help and settings** (top right): how the site works, a picture of the keyboard controls, and the settings (camera, graphics, sound, map, keys, commentary, replays, tour, glow and blur). It opens by itself on the first visit.
+* **Play**: 22 real players with their own pace, strong and weak foot, play styles and build. Watch, or take control with keyboard or gamepad. Goals come from the ball crossing the line, not from a pre-drawn result.
 
   | | With the ball | Defending |
   |---|---|---|
@@ -22,17 +23,22 @@ Download or clone the repository and double-click `index.html`. Nothing to insta
   | `U` / `E` / `Q` | placed shot / skill move / - | - / tackle / switch player |
 
   Hold `J`, `K`, `L`, `I` or `U` longer for more power. `Tab` or **Statistics** opens the numbers during the match.
-* **Smoothness**: the match aims for 50 frames per second or more. If a computer cannot keep up, it lowers sharpness and shadows step by step and remembers the level for next time. The number is shown at the bottom right during a match.
-* **Player overview**: click a player in the line-ups. A 3D view, six main ratings, all detailed ratings against the average for his position in his league, play styles, a comparison with any other player, and a menu to swap places.
+* **Smoothness**: the match aims for 50 frames per second or more. If a computer cannot keep up, it gives up glow and blur, shadow detail and sharpness step by step and remembers the level for next time. The number is shown at the bottom right during a match.
+* **Weather**: clear, cloudy, light rain, heavy rain, or changing by itself, before the match or while it is being played. The light also moves on from afternoon to sunset, or from sunset to night. Rain makes the grass wet, so it mirrors the sky and the floodlights.
+* **Television**: a tour of the stadium before kick-off, a replay of every goal from two sides, and a page with the main numbers and the player of the match after the final whistle. Any key skips them.
+* **Sound**: crowd, songs, drums, clapping, rain, thunder, ball and whistle are made by code in `match3d/src/sound.js`. There are no recordings.
+* **Cards**: reckless fouls and fouls that stop an attack are yellow, a clear chance taken away or a wild slide from behind is red, and two yellows are a red. The team plays on with ten. The live percentages then change by a rough estimate, not by a trained model.
+* **Goals**: a card shows the scorer with his rating, his match rating and who gave the assist.
+* **Player overview**: click a player in the line-ups. A 3D view, strong and weak points, all ratings against the average for his position in his league, play styles, a comparison with any other player, and a tab to swap positions.
 * **Statistics**: about 50 numbers per player (passing by type, dribbles, tackles tried and won, duels, pressures, fouls, running, goalkeeping), a pass map, a map of shots and defending, a heat map, passing networks, and a CSV download.
 * **Match report**: shot map, expected goals over time, player ratings, heatmaps, and a plain-language summary. "Play it 30 more times" shows whether the result was typical.
-* **Draft XI**: spin a club, pick a player, fill eleven places, play a 38-game season (34 in Germany), then open any fixture in 3D. Clubs from England, Spain, Italy and Germany.
+* **Draft**: spin a club, pick a player, fill eleven places, play a 38-game season (34 in Germany), then open any fixture in 3D. Clubs from England, Spain, Italy and Germany.
 
 **How players move and defend.** Running strides are built from published sprint and jogging measurements (ground contact time, stride length, joint angles); walking, side-stepping and backpedalling are strides cut from the CMU motion-capture database. The engine picks the frame from the distance covered, a planted foot stays where it is, and the ball is touched when a foot comes through. The nearest defender runs to a point on the carrier's path, holds him up and chooses the moment to tackle while a second one covers. `npm test` fails if players can run through a whole team, jump from one place to another, or take a corner away from the flag.
 
 **How the 3D match agrees with the model.** The match model gives expected goals for both teams. `match3d/src/tune.js` turns them into a finishing level so that the engine averages about the same number of goals. Check it with `node match3d/tools/calibrate.mjs 400`.
 
-**What is estimated.** Shirt numbers follow the position (1 to 11), not the real squad number. Heights come from Wikidata; 181 cm is used when unknown. Hair, beard and skin shade are hand-set for most Premier League starters, neutral for others, and can be changed on the player card. Draft XI uses a steeper rating effect (0.055 per point) than the one measured on this season's data (0.033), so that an elite team can reach 90 points or more.
+**What is estimated.** Shirt numbers follow the position (1 to 11), not the real squad number. Heights come from Wikidata; 181 cm is used when unknown. Hair, beard and skin shade are hand-set for most Premier League starters, varied at random for others, with a neutral skin shade, and can be changed on the player card. Draft XI uses a steeper rating effect (0.055 per point) than the one measured on this season's data (0.033), so that an elite team can reach 90 points or more.
 
 ### Changing the 3D match
 
@@ -61,7 +67,7 @@ No club badges, sponsors or player photos are used. The project is not affiliate
 
 ## Core Capabilities
 
-* **Match**: Pick any two of the 20 current Premier League clubs, compare formations (`4-3-3`, `4-2-3-1`, `3-4-2-1`, `4-4-2`, `3-5-2`), swap players by dragging, and compare the clubs per match (xG, shots, corners).
+* **Predict**: Pick any two of the 20 current Premier League clubs, compare formations (`4-3-3`, `4-2-3-1`, `3-4-2-1`, `4-4-2`, `3-5-2`), swap players by dragging, and compare the clubs per match (xG, shots, corners).
 
 * **Coach Tactical What-If Lab**: Adjust pre-match tactical levers—attacking tempo (shot volume), clinical finishing, defensive block solidity (shots on target allowed), and set-piece focus—to quantify exact percentage-point shifts in Win / Draw / Loss probabilities relative to the model baseline.
 

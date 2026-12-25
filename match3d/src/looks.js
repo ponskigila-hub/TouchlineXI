@@ -16,25 +16,29 @@ const GK = ["#22c55e", "#f59e0b", "#a855f7", "#0ea5e9", "#f472b6"];
 export function keeperKit(h, a, i) { const c = GK.slice(i ? 1 : 0).concat(GK).sort((x, y) => Math.min(dist(y, h.shirt), dist(y, a.shirt)) - Math.min(dist(x, h.shirt), dist(x, a.shirt)))[i ? 1 : 0]; return { shirt: c, trim: "#0f172a", shorts: c, socks: c, pattern: "", sleeve: c }; }
 export const kitColour = (k) => (luminance(k.shirt) > 0.9 || luminance(k.shirt) < 0.08 ? (k.pattern ? k.trim : k.shirt) : k.shirt);
 
-const HAIR = { z: "none", b: "bald", s: "short04", w: "short02", c: "short01", a: "afro01", p: "ponytail01", l: "bob02" }, COL = { k: "#15100d", d: "#2b1b12", m: "#4b3120", y: "#a67c45", r: "#7a3417", g: "#77716b" };
+const HAIR = { z: "none", f: "fade", d: "braids", b: "bald", s: "short04", w: "short02", c: "short01", a: "afro01", p: "ponytail01", l: "bob02" }, COL = { k: "#15100d", d: "#2b1b12", m: "#4b3120", y: "#a67c45", r: "#7a3417", g: "#77716b" };
 const SKIN = { 1: [0, [1.06, 1.05, 1.05]], 2: [0, [0.98, 0.92, 0.87]], 3: [0, [0.82, 0.7, 0.6]], 4: [1, [1.95, 1.82, 1.7]], 5: [1, [1.32, 1.26, 1.22]] };
 export const LOOK_KEYS = { skin: ["1", "2", "3", "4", "5"], hair: Object.keys(HAIR), colour: Object.keys(COL), beard: ["0", "1", "2"] };
 export const lookSwatch = { ...COL, 1: "#efc6a4", 2: "#d9a983", 3: "#b98058", 4: "#8a5a3b", 5: "#4f3020" };
-export const HAIR_NAMES = { z: "Buzz cut", b: "Shaved", s: "Short", w: "Wavy", c: "Textured", a: "Curly", p: "Tied back", l: "Long" };
+export const HAIR_NAMES = { z: "Buzz cut", f: "Fade", d: "Braids", b: "Shaved", s: "Short", w: "Wavy", c: "Textured", a: "Curly", p: "Tied back", l: "Long" };
 const saved = () => { try { return JSON.parse(localStorage.getItem("txi-looks") || "{}"); } catch { return {}; } };
-export const lookCode = (p) => saved()[p.id] || p.look || "3sd0";
+const plain = (id) => { let h = 7; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return "3" + "swczfsw"[h % 7] + "dmkdm"[(h >>> 5) % 5] + "0102"[(h >>> 9) % 4]; }; // no notes about this player: an ordinary haircut that differs from man to man
+export const lookCode = (p) => saved()[p.id] || p.look || plain(p.id);
 export function saveLook(id, code) { try { const s = saved(); s[id] = code; localStorage.setItem("txi-looks", JSON.stringify(s)); } catch { /* private window: the change lasts for this match only */ } }
-const BOOTS = ["#f4f6f8", "#111827", "#f43f5e", "#a3e635", "#38bdf8", "#fb923c"];
+const BOOTS = ["#f4f6f8 #111827", "#111827 #f4f6f8", "#ff3b5c #ffe1e6", "#c8f531 #111827", "#22b8ff #ffffff", "#ff7a1a #1b1b1b", "#f4f6f8 #ff3b5c", "#7a3cff #d9ff5a", "#111827 #ffcf33", "#ff5fc4 #ffffff"], IRIS = ["#4a2c17", "#6b4423", "#3d6b8f", "#5b7a4a", "#2c1a10"];
+/** one look per player: the hand-set code decides skin, hair and beard; his height, strength and age decide his build; the rest of his face and his kit habits come from his id, so he looks the same in every match and like nobody else */
 export function lookOf(p, isGk, kit) {
-  const c = lookCode(p), [skin, tint] = SKIN[c[0]] || SKIN[3]; let h = 2166136261; for (const ch of String(p.id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); const r = (k) => (((h >>> (k * 5)) & 31) / 31), str = (p.a?.str ?? 70) / 100, hair = HAIR[c[1]] || "short04", hc = COL[c[2]] || COL.d;
-  return { skin, tint, hair, hairColor: hc, beard: [0, 0.38, 0.85][+c[3] || 0], trim: kit.trim, boots: BOOTS[(h >>> 9) % BOOTS.length], scalpSkin: lookSwatch[c[0]], gloves: isGk ? "#e8f7ee" : null, sleeves: isGk ? kit.shirt : null, scale: ((p.h || 181) / 100) / 1.775,
-    shape: { afr: { 3: 0.12, 4: 0.5, 5: 0.85 }[c[0]] || 0, asi: c[4] === "e" ? 0.95 : 0, strong: Math.max(0, Math.min(1, (str - 0.62) * 2.6)), slim: Math.max(0, Math.min(1, (0.72 - str) * 2.4)), jaw: r(0) * 0.9, oval: r(1) * 0.8, nose: (r(2) - 0.4) * 0.8, nose2: (r(3) - 0.45) * 0.9 } };
+  const c = lookCode(p), dark = +c[0] >= 4, [skin, tint] = SKIN[c[0]] || SKIN[3]; let h = 2166136261; for (const ch of String(p.id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); const r = (k) => { let x = Math.imul(h ^ Math.imul(k + 1, 0x9e3779b1), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; }, cl = (x) => Math.max(0, Math.min(1, x));
+  const str = (p.a?.str ?? 70) / 100, hair = HAIR[c[1]] || "short04", hc = COL[c[2]] || COL.d, age = p.dob ? (Date.now() - new Date(p.dob)) / 31557600000 : 26, face = r(0), boots = BOOTS[Math.floor(r(9) * BOOTS.length)].split(" ");
+  return { skin, tint, hair, hairColor: hc, beard: [0, 0.38, 0.85][+c[3] || 0], trim: kit.trim, boots: boots[0], boots2: boots[1], scalpSkin: lookSwatch[c[0]], gloves: isGk ? "#e8f7ee" : null, scale: ((p.h || 181) / 100) / 1.775,
+    sleeves: isGk ? kit.shirt : r(10) < 0.16 ? kit.sleeve || kit.shirt : null, iris: dark ? IRIS[4] : c[2] === "y" || c[2] === "r" ? IRIS[2 + Math.floor(r(11) * 2)] : IRIS[Math.floor(r(11) * 4)],
+    shape: { afr: { 3: 0.12, 4: 0.5, 5: 0.85 }[c[0]] || 0, asi: c[4] === "e" ? 0.95 : 0, strong: cl((str - 0.62) * 2.6), slim: cl((0.72 - str) * 2.4), jaw: r(1), oval: face < 0.4 ? r(2) : 0, long: face > 0.7 ? r(2) : 0, round: face > 0.4 && face < 0.6 ? r(2) * 0.9 : 0, gaunt: cl(r(3) * 1.5 - 0.5), nose: (r(4) - 0.4) * 1.3, nose2: (r(5) - 0.45) * 1.5, lips: r(6) * (dark ? 0.9 : 0.6) - 0.15, eyes: r(7) * 1.1 - 0.2, brows: 0.35 + r(8) * 0.6, age: cl((age - 25) / 12) } };
 }
 const mix = (h, to, k) => "#" + rgb(h).map((x, i) => Math.round(x + (to[i] - x) * k).toString(16).padStart(2, "0")).join(""), lin = (x) => ((x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4), rl = (h) => { const [r, g, b] = rgb(h).map(lin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 export const contrast = (a, b) => { const x = rl(a), y = rl(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 /** black or white text, whichever reads best on this colour */
-export const inkOn = (c) => (contrast(c, "#0d1117") >= contrast(c, "#ffffff") ? "#0d1117" : "#ffffff");
+export const inkOn = (c) => (contrast(c, "#1e2746") >= contrast(c, "#ffffff") ? "#1e2746" : "#ffffff");
 /** the same colour, darkened until it stands out on a light page (or lightened for a dark one) */
-export const mark = (c, dark) => { const bg = dark ? "#0d1720" : "#ffffff", to = dark ? [255, 255, 255] : [13, 17, 23]; let o = c; for (let k = 0; contrast(o, bg) < (dark ? 3.5 : 3.2) && k < 0.9; ) o = mix(c, to, (k += 0.05)); return o; };
+export const mark = (c, dark) => { const bg = dark ? "#1e2746" : "#ffffff", to = dark ? [255, 255, 255] : [30, 39, 70]; let o = c; for (let k = 0; contrast(o, bg) < (dark ? 3.5 : 3.2) && k < 0.9; ) o = mix(c, to, (k += 0.05)); return o; };
 /** sets the two club colours for everything on the page: --h/--a the shirts, --ht/--at text on them, --hm/--am marks on light, --hd/--ad marks on dark */
 export function paint(home, away, hk, el = document.documentElement) { const kits = matchKits(home, away, hk); kits.map(kitColour).forEach((c, i) => { const k = "ha"[i]; for (const [n, v] of [["", c], ["t", inkOn(c)], ["m", mark(c)], ["d", mark(c, true)]]) el.style.setProperty(`--${k}${n}`, v); }); return kits; }

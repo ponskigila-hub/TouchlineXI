@@ -63,7 +63,7 @@ export class BodyKit {
     for (let k = 0; k < 3; k++) pose.hip[k] = c.hip[a * 3 + k] * (1 - u) + c.hip[b * 3 + k] * u;
   }
   geometry(name, w) { // blend the shape deltas and rebuild smooth normals across uv seams
-    const p = this.parts[name], n = p.n, S = this.shapes.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), acc = new Float32Array((Math.max(...p.pid) + 1) * 3);
+    const p = this.parts[name], n = p.n, S = p.delta.length / (n * 3), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), acc = new Float32Array((Math.max(...p.pid) + 1) * 3);
     const ws = this.shapes.map((s) => (w[s] || 0) / 100000);
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { let v = p.pos[i * 3 + k] / 16000; for (let s = 0; s < S; s++) if (ws[s]) v += ws[s] * p.delta[(i * S + s) * 3 + k]; pos[i * 3 + k] = v; }
     const ix = p.lod[0].array;
@@ -137,13 +137,16 @@ function legTo(P, thigh, shin, foot, target, footQ) {
 const RIM = (k) => `{ float rim=1.-saturate(dot(normal,normalize(vViewPosition))); outgoingLight+=diffuseColor.rgb*rim*rim*rim*${k}; }\n#include <opaque_fragment>`;
 const skinCompile = (u) => (s) => {
   Object.assign(s.uniforms, u);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMask; varying vec4 vMask;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMask=aMask;\ntransformed+=normal*uGlove.a*aMask.z*.006+normal*uSleeve.a*aMask.w*.008;").replace("void main() {", "uniform vec4 uGlove; uniform vec4 uSleeve;\nvoid main() {");
-  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vMask; uniform vec3 uTint; uniform vec4 uBeard; uniform vec4 uScalp; uniform vec4 uGlove; uniform vec4 uSleeve;")
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMask; varying vec4 vMask;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMask=aMask;\ntransformed+=normal*uGlove.a*aMask.z*.006+normal*uSleeve.a*aMask.w*.008;").replace("void main() {", "uniform vec4 uGlove; uniform vec4 uSleeve; varying vec3 vP;\nvoid main() { vP=position;");
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vMask; uniform vec3 uTint; uniform vec4 uBeard; uniform vec4 uScalp; uniform vec4 uGlove; uniform vec4 uSleeve; uniform float uCut; uniform vec3 uIris; varying vec3 vP;")
     .replace("#include <map_fragment>", `#include <map_fragment>
-      diffuseColor.rgb*=uTint;
+      vec2 ey=(vMapUv-vec2(.18,.10))*4.; float eye=step(0.,ey.x)*step(ey.x,1.)*step(0.,ey.y)*step(ey.y,1.); vec3 eyeC=diffuseColor.rgb; diffuseColor.rgb*=uTint; // the eyes sit in one corner of the skin picture and keep their own colour
       float grain=.82+.36*fract(sin(dot(floor(vMapUv*900.),vec2(12.9898,78.233)))*43758.5453);
       diffuseColor.rgb=mix(diffuseColor.rgb,uBeard.rgb*grain,clamp(vMask.x*uBeard.a,0.,1.));
-      diffuseColor.rgb=mix(diffuseColor.rgb,uScalp.rgb*grain,clamp(vMask.y*uScalp.a,0.,1.));
+      // hair drawn on the head itself: a fade gets thinner towards the ears, braids run from the forehead to the neck
+      float cut=1.; if(uCut==1.) cut=.3+.7*smoothstep(1.60,1.70,vP.y); if(uCut==2.) cut=mix(.45,1.,smoothstep(.12,.34,abs(fract(vP.x*46.+.5)-.5)))*(.8+.2*sin(vP.z*330.+vP.y*330.));
+      diffuseColor.rgb=mix(diffuseColor.rgb,uScalp.rgb*grain,clamp(vMask.y*uScalp.a*cut,0.,1.));
+      if(eye>0.){ float d=min(length(ey-vec2(.707,.297)),length(ey-vec2(.293,.71))); diffuseColor.rgb=mix(eyeC,uIris*(.5+2.*eyeC.r),smoothstep(.125,.105,d)*smoothstep(.040,.052,d)); }
       float slv=smoothstep(.45,.55,vMask.w)*(1.-smoothstep(.3,.5,vMask.z))*uSleeve.a;
       diffuseColor.rgb=mix(diffuseColor.rgb,uSleeve.rgb,slv);
       diffuseColor.rgb=mix(diffuseColor.rgb,uGlove.rgb,smoothstep(.3,.5,vMask.z)*uGlove.a);`).replace("#include <opaque_fragment>", RIM(".34"));
@@ -157,20 +160,20 @@ export class PlayerModel {
     this.skel.computeBoneTexture(); // three.js would do this at the first drawing and change the size of the array, after the replay has already copied it
     this.skel.update = () => { if (this.skel.boneTexture) this.skel.boneTexture.needsUpdate = true; };
     const f = look.scale || 1; this.scale = f; this.root.scale.setScalar(f);
-    const u = { uTint: { value: new THREE.Color(...(look.tint || [1, 1, 1])) }, uBeard: V4(look.hairColor, look.beard || 0), uScalp: look.hair === "bald" ? V4(look.scalpSkin || "#a9765a", 0.9) : V4(look.hairColor, look.hair === "none" ? 0.92 : 0.8), uGlove: V4(look.gloves || "#ffffff", look.gloves ? 1 : 0), uSleeve: V4(look.sleeves || "#ffffff", look.sleeves ? 1 : 0) };
+    const u = { uTint: { value: new THREE.Color(...(look.tint || [1, 1, 1])) }, uBeard: V4(look.hairColor, look.beard || 0), uScalp: look.hair === "bald" ? V4(look.scalpSkin || "#a9765a", 0.9) : V4(look.hairColor, { none: 0.92, fade: 1, braids: 1 }[look.hair] || 0.8), uCut: { value: { fade: 1, braids: 2 }[look.hair] || 0 }, uIris: { value: new THREE.Color(look.iris || "#4a2c17") }, uGlove: V4(look.gloves || "#ffffff", look.gloves ? 1 : 0), uSleeve: V4(look.sleeves || "#ffffff", look.sleeves ? 1 : 0) };
     const skin = new THREE.MeshStandardMaterial({ map: kit.skinTex[look.skin || 0], roughness: 0.62, envMapIntensity: 0.55 }); skin.onBeforeCompile = skinCompile(u); skin.customProgramCacheKey = () => "txi-skin";
     const cloth = new THREE.MeshStandardMaterial({ map: kitTexture, normalMap: kit.clothN, normalScale: new THREE.Vector2(1.5, -1.5), roughness: 0.82, side: THREE.DoubleSide, envMapIntensity: 0.6 });
     const uTrim = { value: new THREE.Color(look.trim || "#ffffff") }, uFl = (this.uFl = { value: new THREE.Vector2(0, 0) }); // x: how much the cloth moves, y: time
     cloth.onBeforeCompile = (s) => {
-      s.uniforms.uTrim = uTrim; s.uniforms.uFl = uFl; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMask; varying vec4 vMask; uniform vec2 uFl;").replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
-        float loose=uFl.x*smoothstep(1.42,1.05,position.y)*smoothstep(.44,.56,position.y), w1=position.y*34.+position.x*19.+uFl.y*12., w2=position.y*19.-position.z*26.-uFl.y*8.; objectNormal+=vec3(cos(w2)*.35,cos(w1)*.5,-cos(w2)*.35)*loose;`).replace("#include <begin_vertex>", "#include <begin_vertex>\nvMask=aMask; transformed+=normal*(sin(w1)+sin(w2))*.0065*loose;"); // shirt and shorts ripple when he runs
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vMask; uniform vec3 uTrim;").replace("#include <map_fragment>", `#include <map_fragment>
+      s.uniforms.uTrim = uTrim; s.uniforms.uFl = uFl; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMask; varying vec4 vMask; varying vec3 vP; uniform vec2 uFl;").replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
+        float loose=uFl.x*smoothstep(1.42,1.05,position.y)*smoothstep(.44,.56,position.y), w1=position.y*34.+position.x*19.+uFl.y*12., w2=position.y*19.-position.z*26.-uFl.y*8.; objectNormal+=vec3(cos(w2)*.35,cos(w1)*.5,-cos(w2)*.35)*loose;`).replace("#include <begin_vertex>", "#include <begin_vertex>\nvMask=aMask; vP=position; transformed+=normal*(sin(w1)+sin(w2))*.0065*loose;"); // shirt and shorts ripple when he runs
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vMask; varying vec3 vP; uniform vec3 uTrim;").replace("#include <map_fragment>", `#include <map_fragment>
         float e=max(vMask.x,vMask.y*.68), w=fwidth(e)+1e-4; diffuseColor.rgb=mix(diffuseColor.rgb,uTrim*(gl_FrontFacing?1.:.45),smoothstep(.5-w,.5+w,e));
         if(!gl_FrontFacing) diffuseColor.rgb*=.55;`).replace("#include <opaque_fragment>", RIM(".28"));
     }; cloth.customProgramCacheKey = () => "txi-cloth";
     const hc = new THREE.Color(look.hairColor).multiplyScalar(4.2);
-    const hair = new THREE.MeshStandardMaterial({ map: kit.hairTex, color: hc, alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.68, envMapIntensity: 0.5 });
-    const hairPart = look.hair === "bald" || !kit.parts["hair_" + look.hair] ? "hair_none" : "hair_" + look.hair;
+    const hair = new THREE.MeshStandardMaterial({ map: kit.hairTex, color: hc, alphaTest: 0.38, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.68, envMapIntensity: 0.5 });
+    const hairPart = !kit.parts["hair_" + look.hair] ? "hair_none" : "hair_" + look.hair;
     this.meshes = [["skin", skin], ["kit", cloth], [hairPart, hair]].map(([p, mat]) => {
       const lods = kit.geometry(p, look.shape || {}), m = new THREE.SkinnedMesh(lods[0], mat);
       m.bindMode = THREE.DetachedBindMode; m.bind(this.skel, new THREE.Matrix4()); m.userData.lods = lods; m.castShadow = p !== hairPart || hairPart !== "hair_none"; m.receiveShadow = p === "kit";
@@ -206,7 +209,7 @@ export class PlayerModel {
       this.actW = Math.min(smooth(0, A.fi, A.age), out); K.sample(A.c, Math.min(A.t, A.to), T); if (A.y !== undefined) T.hip[1] = A.y;
       T.hip[0] = T.hip[2] = 0; P.blend(T, this.actW, A.mask);
     } else this.actW = 0;
-    if (s.tackle) this.lunge(P, s.tackle);
+    if (s.stumble) this.stagger(P, s.stumble);
     // ---- head and chest follow the ball
     const look = clamp((s.look || 0) - clamp((s.turn || 0) * 0.3, -0.5, 0.5) * smooth(1, 3, v), -1.25, 1.25) * (1 - this.actW * 0.8); // the head goes into a turn first
      this.lookYaw += (look - this.lookYaw) * Math.min(1, dt * 7);
@@ -215,8 +218,10 @@ export class PlayerModel {
     if (s.arms) { const r = s.arms; P.turn(B.uarmL, 0, 0, 1, r, true); P.turn(B.uarmR, 0, 0, 1, -r, true); }
     P.solve();
     if (!s.dive && !s.floor && this.actW < 0.3) { const low = Math.min(P.p[B.toeL * 3 + 1], P.p[B.toeR * 3 + 1]) - K.heads[B.toeL * 3 + 1]; if (low < 0) { P.hip[1] -= low; for (let i = 1; i < P.p.length; i += 3) P.p[i] -= low; } } // no foot below the grass
+    if (s.tackle) this.lunge(P, s.tackle, s.ball);
+    if (s.armUp) { P.solve(); const S = V(P.p, B.uarmR * 3), H = V(P.p, B.handR * 3), up = [S[0] - 0.1, S[1] + 0.54, S[2] + 0.12]; legTo(P, B.uarmR, B.farmR, B.handR, H.map((v, i) => v + (up[i] - v) * s.armUp + (i === 2 ? 0.25 * Math.sin(Math.PI * s.armUp) : 0)), mul(about([1, 0, 0], -2.6 * s.armUp), Q4(P.w, B.handR * 4))); P.solve(); } // shows a card
     // ---- weight: the body leans into acceleration and turns while the feet stay where they are; a planted foot does not slide
-    const busy = s.dive || this.actW > 0.3 || s.floor || s.tackle, lean = clamp((s.accel || 0) * 0.026, -0.17, 0.2), bank = clamp(Math.atan(((s.turn || 0) * this.v) / 9.81) * 0.55 + (this.sway || 0), -0.4, 0.4); this.lean += ((busy ? 0 : lean) - this.lean) * Math.min(1, dt * 7); this.bank += ((busy ? 0 : bank) - this.bank) * Math.min(1, dt * 8); if (this.sway) this.sway *= Math.exp(-dt * 6);
+    const busy = s.dive || this.actW > 0.3 || s.floor || s.tackle || s.stumble, lean = clamp((s.accel || 0) * 0.026, -0.17, 0.2), bank = clamp(Math.atan(((s.turn || 0) * this.v) / 9.81) * 0.55 + (this.sway || 0), -0.4, 0.4); this.lean += ((busy ? 0 : lean) - this.lean) * Math.min(1, dt * 7); this.bank += ((busy ? 0 : bank) - this.bank) * Math.min(1, dt * 8); if (this.sway) this.sway *= Math.exp(-dt * 6);
     if (s.x !== undefined) this.plant(P, s, g, busy, wi);
     P.write(this.skel.boneMatrices); this.uFl.value.set(0.12 + 0.88 * smooth(1, 6.5, v), this.idleT);
   }
@@ -232,11 +237,16 @@ export class PlayerModel {
     P.turn(0, 1, 0, 0, this.lean, true); P.turn(0, 0, 0, 1, this.bank, true); P.hip[0] -= Math.sin(this.bank) * P.hip[1]; P.hip[2] += Math.sin(this.lean) * P.hip[1] * 0.6; P.hip[1] *= Math.cos(this.bank) * 0.995; P.solve();
     if (busy) return; legTo(P, B.thighL, B.shinL, B.footL, tg[0], fq[0]); legTo(P, B.thighR, B.shinR, B.footR, tg[1], fq[1]); P.solve();
   }
-  lunge(P, t) { // standing tackle: a long low step with the right boot going through the ball. t: seconds since it started
-    const K = this.kit, B = K.b, T = this.tmp, e = smooth(0, 0.13, t) * (1 - smooth(0.24, 0.42, t)); if (e <= 0) return; const set = (b, x) => T.turn(B[b], 1, 0, 0, x, true);
-    K.sample(K.clips.idle, 0, T); set("thighR", -1.0); set("shinR", 0.25); set("footR", -0.35); set("thighL", 0.5); set("shinL", 0.75); set("footL", 0.2); set("spine", 0.35); T.turn(B.uarmL, 0, 0, 1, 0.6, true); T.turn(B.uarmR, 0, 0, 1, -0.5, true);
-    T.solve(); const low = Math.min(T.p[B.toeL * 3 + 1], T.p[B.toeR * 3 + 1]) - K.heads[B.toeL * 3 + 1]; T.hip[1] -= low; P.blend(T, e);
+  /** standing tackle: he drops his hips, plants one leg and reaches with the other until the boot is on the ball. t: seconds since it started, ball: where the ball is in his own frame */
+  lunge(P, t, ball) {
+    const B = this.kit.b, e = smooth(0, 0.18, t) * (1 - smooth(0.3, 0.54, t)); if (e <= 0) return; const A = [V(P.p, B.footL * 3), V(P.p, B.footR * 3)], F = [Q4(P.w, B.footL * 4), Q4(P.w, B.footR * 4)], b = ball || [A[1][0], 0.11, 0.75];
+    if (this.tkFoot === undefined || t < 0.05) this.tkFoot = Math.hypot(b[0] - A[0][0], b[2] - A[0][2]) < Math.hypot(b[0] - A[1][0], b[2] - A[1][2]) ? 0 : 1; const k = this.tkFoot, sd = k ? 1 : -1, H = V(P.p, (k ? B.thighR : B.thighL) * 3), rest = this.kit.heads[B.footL * 3 + 1];
+    P.hip[1] -= 0.17 * e; P.hip[2] += 0.1 * e; P.turn(0, 1, 0, 0, 0.1 * e, true); P.turn(0, 0, 1, 0, -sd * -0.22 * e, true); P.turn(B.spine, 1, 0, 0, 0.3 * e); P.turn(B.uarmL, 0, 0, 1, (k ? 1.0 : 0.55) * e, true); P.turn(B.uarmR, 0, 0, 1, -(k ? 0.55 : 1.0) * e, true); P.turn(B[k ? "uarmL" : "uarmR"], 1, 0, 0, -0.7 * e, true); P.solve();
+    let dx = b[0] - H[0], dz = b[2] - 0.12 - H[2]; const d = Math.hypot(dx, dz), m = Math.min(1, 0.82 / (d || 1)); const to = [H[0] + dx * m, Math.max(rest * 0.9, 0.09) + 0.05 * Math.sin(Math.PI * smooth(0, 0.2, t)), H[2] + dz * m], from = A[k], tg = from.map((x, i) => x + (to[i] - x) * e), sup = A[1 - k], back = [sup[0], sup[1] + (rest - sup[1]) * e, sup[2] - 0.16 * e];
+    legTo(P, k ? B.thighL : B.thighR, k ? B.shinL : B.shinR, k ? B.footL : B.footR, back, F[1 - k]); legTo(P, k ? B.thighR : B.thighL, k ? B.shinR : B.shinL, k ? B.footR : B.footL, tg, mul(about([0, 1, 0], -sd * 0.75 * e), F[k])); P.solve(); // the inside of the boot meets the ball
   }
+  /** knocked off balance: falls forward for a moment, throws the arms out and finds his feet again */
+  stagger(P, t) { const B = this.kit.b, e = smooth(0, 0.14, t) * (1 - smooth(0.4, 0.95, t)); if (e <= 0) return; const w = Math.sin(t * 13); P.hip[1] -= 0.09 * e; P.turn(0, 1, 0, 0, 0.2 * e, true); P.turn(0, 0, 0, 1, 0.12 * w * e, true); P.turn(B.spine, 1, 0, 0, 0.38 * e); P.turn(B.chest, 0, 1, 0, 0.2 * w * e); P.turn(B.uarmL, 0, 0, 1, (0.95 + 0.4 * w) * e, true); P.turn(B.uarmR, 0, 0, 1, -(0.95 - 0.4 * w) * e, true); P.turn(B.head, 1, 0, 0, -0.35 * e); }
   dive(P, d) { // out: 0-1 back on the feet; k: 0 set -> 1 full stretch -> 2 on the ground; side: +1 = player's left; h: target height
     const B = this.kit.b, o = 1 - smooth(0, 1, d.out || 0), e = smooth(0, 0.8, d.k) * o, g = smooth(1, 1.6, d.k) * o, push = smooth(0, 0.3, d.k) * (1 - smooth(0.4, 0.9, d.k)) * o, s = d.side, up = d.h * (1 - g), near = s > 0 ? "L" : "R", far = s > 0 ? "R" : "L";
     P.turn(0, 0, 0, 1, -s * e * (1.38 - 0.55 * up + 0.12 * g), true); P.hip[1] = P.hip[1] * (1 - e) + (0.5 + d.h * 0.62) * e; P.hip[1] = P.hip[1] * (1 - g) + 0.16 * g - 0.16 * push; P.turn(B.spine, 0, 0, 1, -s * 0.18 * e * (1 - g));

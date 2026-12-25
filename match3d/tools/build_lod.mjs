@@ -12,8 +12,10 @@ const LOD = { skin: [8200, 4200], kit: [9000, 4000] };
 for (const [name, p] of Object.entries(j.parts)) {
   const pos = Float32Array.from(get("pos", p.pos), (v) => v / 16000), idx = Uint32Array.from(get("idx", p.idx));
   const [near, far] = LOD[name] || [2600, 1000];
-  const s = (t) => (idx.length <= t * 3 ? idx : M.simplify(idx, pos, 3, t * 3, 0.05, [])[0]);
-  const a = s(near), b = s(far);
+  const brow = name.startsWith("hair_") ? p.n - j.parts.hair_none.n : Infinity, own = [], keep = []; for (let i = 0; i < idx.length; i += 3) (idx[i] >= brow ? keep : own).push(...idx.slice(i, i + 3)); // eyebrows sit last and are never thinned out: the simplifier would smear them into a black band
+  if (keep.length) { const O = Uint32Array.from(own), h = (I, t) => (I.length > t * 3 ? M.simplify(I, pos, 3, t * 3, 0.05, [])[0] : I), A = h(O, near); p.lod = [[...A, ...keep], [...h(A, far), ...keep]]; }
+  const s = (I, t) => (I.length <= t * 3 ? I : M.simplify(I, pos, 3, t * 3, 0.05, [])[0]), a0 = s(idx, near); // the far version is made from the near one: normals are only known for corners of the near one
+  const [a, b] = p.lod || [a0, s(a0, far)]; delete p.lod;
   for (const k of Object.keys(T)) if (p[k]) p[k] = put(get(k, p[k]));
   p.idx = [put(Uint16Array.from(a)), put(Uint16Array.from(b))]; p.tris = [a.length / 3, b.length / 3];
   console.log(name, p.n, "verts", p.tris.join(" / "), "tris");

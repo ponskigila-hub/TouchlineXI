@@ -67,9 +67,16 @@ m = "macrodetails/"
 U = lambda mu, we: target(f"{m}universal-male-young-{mu}muscle-{we}weight")
 P = lambda mu, we: target(f"{m}proportions/male-young-{mu}muscle-{we}weight-idealproportions")
 avg = U("average", "average") + P("average", "average"); mx = U("max", "average") + P("max", "average")
-athlete = .55 * avg + .45 * mx
+lean = U("average", "min") + P("average", "min")
+athlete = .52 * avg + .16 * mx + .32 * lean  # a footballer is light: some muscle, little weight
+trim = lambda n, k: k * target(f"measure/measure-{n}-decr")
+athlete += trim("shoulder-dist", 1.1) + .35 * target("torso/torso-scale-horiz-decr") + .25 * target("hip/hip-scale-horiz-decr") + trim("upperarm-circ", .7) + trim("wrist-circ", .3) + trim("neck-circ", .25) + .5 * (target("armslegs/l-leg-valgus-decr") + target("armslegs/r-leg-valgus-decr")) + .45 * (target("armslegs/l-foot-scale-decr") + target("armslegs/r-foot-scale-decr"))
+athlete += sum(k * target(f"armslegs/{s}-{n}-decr") for s in "lr" for n, k in (("lowerarm-muscle", .5), ("lowerarm-scale-horiz", .35), ("lowerarm-scale-depth", .35), ("hand-scale", .4), ("upperarm-shoulder-muscle", .4)))
+athlete += .4 * sum(target(f"head/head-scale-{n}-decr") for n in ("vert", "horiz", "depth"))
 cau = target(m + "caucasian-male-young")
 BASE = bv + athlete + cau
+both = lambda d, n: target(f"{d}/l-{n}") + target(f"{d}/r-{n}")
+BODY = 4  # the first four shapes change the whole body; the rest only the head, so the kit does not store them
 DELTAS = {
     "afr": target(m + "african-male-young") - cau,
     "asi": target(m + "asian-male-young") - cau,
@@ -79,9 +86,16 @@ DELTAS = {
     "oval": target("head/head-oval") * .8 + target("chin/chin-height-incr") * .4,
     "nose": target("nose/nose-scale-horiz-incr") * .6 + target("nose/nose-nostrils-width-incr") * .4,
     "nose2": target("nose/nose-hump-incr") * .6 + target("nose/nose-scale-depth-incr") * .5,
+    # these change the face only
+    "age": target("head/head-age-incr") * .5 + target("mouth/mouth-laugh-lines-in") * .5 + both("eyes", "eye-bag-incr") * .5,
+    "round": target("head/head-round") * .7 + target("head/head-fat-incr") * .55 + both("cheek", "cheek-volume-incr") * .4,
+    "gaunt": both("cheek", "cheek-volume-decr") * .7 + both("cheek", "cheek-bones-incr") * .8 + target("head/head-fat-decr") * .4,
+    "lips": (target("mouth/mouth-lowerlip-volume-incr") + target("mouth/mouth-upperlip-volume-incr") + target("mouth/mouth-lowerlip-height-incr") + target("mouth/mouth-upperlip-height-incr")) * .6 + target("mouth/mouth-scale-horiz-incr") * .35,
+    "eyes": both("eyes", "eye-scale-incr") * .5 + both("eyes", "eye-height2-incr") * .6 + both("eyes", "eye-trans-out") * .3,
+    "brows": target("eyebrows/eyebrows-angle-up") * .8 + target("eyebrows/eyebrows-trans-up") * .6 + target("forehead/forehead-scale-vert-incr") * .4,
+    "long": target("head/head-scale-vert-incr") * .6 + target("head/head-rectangular") * .5 + target("chin/chin-jaw-drop-incr") * .4,
 }
 SHAPES = [BASE] + [BASE + d for d in DELTAS.values()]
-
 # ---------------------------------------------------------------- skeleton
 rig = json.load(open(f"{MH}/rigs/default.mhskel"))
 wt = json.load(open(f"{MH}/rigs/default_weights.mhw"))["weights"]
@@ -116,7 +130,7 @@ def curl(V):
         wr, i1, i5, tip = (joint(n, V) for n in (f"wrist.{s}____head", f"finger2-1.{s}____head", f"finger5-1.{s}____head", f"finger3-3.{s}____tail"))
         ax = i5 - i1
         for f in range(2, 6):
-            for j, ang in ((3, 40), (2, 62), (1, 44 + 3 * f)):  # a loosely closed fist, as runners hold it
+            for j, ang in ((3, 18), (2, 28), (1, 14 + 5 * f)):  # an open, relaxed hand
                 b = f"finger{f}-{j}.{s}"; piv = joint(b + "____head", V); R = rot(ax, np.radians(ang) * (1 if s == "L" else -1) * CURL)
                 ww = np.zeros(NV)
                 for q in range(j, 4):
@@ -184,7 +198,7 @@ def flare(r):  # looser towards the hem, as football shorts are
         x = r[:, k * 3]; side = np.sign(r[:, 0]); cx = side * abs(HEADS["thighL"][0]) * .98; cz = HEADS["thighL"][2]
         dx, dz = x - cx, r[:, k * 3 + 2] - cz; n = np.maximum(np.hypot(dx, dz), 1e-6)
         inner = np.clip(side * (r[:, 0]) / .5, 0, 1)      # do not push the inner seam through the other leg
-        r[:, k * 3] += dx / n * .26 * t * np.where(dx * side < 0, .35 * inner, 1); r[:, k * 3 + 2] += dz / n * .26 * t
+        r[:, k * 3] += dx / n * .12 * t * np.where(dx * side < 0, .35 * inner, 1); r[:, k * 3 + 2] += dz / n * .16 * t
     return r
 shorts = (flare(sh[0]), sh[1])
 
@@ -198,13 +212,41 @@ def edge_trim(rows, tris):  # mask: x = sleeve cuff, y = collar, z = shirt hem (
         rows[:, M0 + k] = np.clip(1 - cKDTree(q).query(P)[0] / (2 * d), 0, 1)
     print("edges cuff/collar/hem", len(cuff), len(top), len(hem)); return rows, tris
 shirt = edge_trim(*shirt)
-BOOT = (.79, .69, .20, .29)  # u, v, w, h cells inside the kit texture (v from the top)
-SOCKC = (.79, .845, .20, .0)
-v, vt, f, ft, fits, ww, _ = part_from_clo("clothes", "shoes06")
-c, uv, tri, vi = corners(np.hstack([np.hstack(fits), ww]), f, vt, ft)
-fuv = vt[ft].mean(1); own_sock = (fuv[:, 0] > .75) & (fuv[:, 1] < .17)
-boots = compact(np.hstack([c[:, :NS * 3], np.c_[.785 + uv[:, 0] * .20, .68 + (1 - uv[:, 1]) * .30], c[:, NS * 3:], np.zeros((len(c), 4))]), tri[~own_sock])
-GROUND = boots[0][:, 1].min()
+def clear(part, gap):  # cloth closer than gap to the body is pushed out, so that no skin shows through it
+    from scipy.spatial import cKDTree
+    r, t = part; r = r.copy(); u = np.unique(bf[bg == "body"]); tt = bf[bg == "body"]; n = np.zeros_like(BASE); fn = np.cross(BASE[tt[:, 1]] - BASE[tt[:, 0]], BASE[tt[:, 2]] - BASE[tt[:, 0]])
+    for k in range(3): np.add.at(n, tt[:, k], fn)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); j = u[cKDTree(BASE[u]).query(r[:, :3])[1]]; d = np.maximum(0, gap - ((r[:, :3] - BASE[j]) * n[j]).sum(1))[:, None] * n[j]
+    for k in range(NS): r[:, k * 3:k * 3 + 3] += d
+    return r, t
+shirt, shorts = clear(shirt, .12), clear(shorts, .05)
+# football boots: drawn from cross-sections along the foot (low cut, slim, pointed, with studs). The top is closed around the ankle; the sock comes out of it
+BOOT = (.785, .68, .20, .30)  # cell in the kit texture: across = heel to toe, down = once around the foot, starting and ending under the sole
+W1 = W / np.maximum(W.sum(1, keepdims=True), 1e-9); COLLAR = .77
+def boot(s_, sg):
+    from scipy.interpolate import PchipInterpolator as Pc
+    idx = lambda b: BONES.index(b + s_); ft_ = np.unique(bf[bg == "body"]); ft_ = ft_[W1[ft_][:, [idx("foot"), idx("toe")]].sum(1) > .9]; F = BASE[ft_]; F = F[F[:, 1] < HEADS["foot" + s_][1] + .15]
+    z0, z1 = F[:, 2].min() - .05, F[:, 2].max() + .10; y0 = F[:, 1].min() - .10; t = np.r_[0, .006, .02, .045, .08, .13, np.linspace(.19, .85, 12), .895, .93, .957, .978, .992, 1]
+    w = Pc([0, .006, .02, .045, .08, .15, .25, .42, .58, .72, .83, .92, .97, 1], [0, .20, .36, .52, .63, .70, .70, .66, .76, .90, .84, .62, .38, 0])(t); top = Pc([0, .02, .06, .15, .30, .40, .50, .62, .75, .88, .96, 1], [.88, .99, 1.0, .95, .95, 1.0, .88, .70, .54, .42, .34, .24])(t)
+    bot = Pc([0, .05, .2, .35, .5, .65, .85, 1], [.05, 0, 0, .045, .04, 0, 0, .10])(t); cx = Pc([0, .3, .65, .85, 1], [HEADS["foot" + s_][0], HEADS["foot" + s_][0] - sg * .01, HEADS["toe" + s_][0] + sg * .02, HEADS["toe" + s_][0] - sg * .02, HEADS["toe" + s_][0] - sg * .10])(t)
+    P_, U_ = [], []; th = np.linspace(0, np.pi, 15); box = np.interp(t, [0, .3, .5, 1], [2.7, 3.2, 2.6, 2.3])
+    for i in range(len(t)):
+        c_, s2 = np.cos(th), np.sin(th); X = w[i] / 2 * np.sign(c_) * np.abs(c_) ** (2 / box[i]); Y = bot[i] + .11 + (top[i] - bot[i] - .11) * np.abs(s2) ** (2 / box[i])
+        X = np.r_[0, w[i] * .30, w[i] * .47, X, -w[i] * .47, -w[i] * .30, 0]; Y = np.r_[[bot[i]] * 2, bot[i] + .03, Y, bot[i] + .03, [bot[i]] * 2]; V_ = np.r_[0, .04, .08, .12 + .76 * th / np.pi, .92, .96, 1]
+        P_.append(np.c_[cx[i] + sg * -X, y0 + Y, np.full(len(X), z0 + t[i] * (z1 - z0))]); U_.append(np.c_[np.full(len(X), t[i]), V_])
+    n_ = len(P_[0]); T_ = []
+    for i in range(len(t) - 1):
+        for k in range(n_ - 1): a, b, c_, d = i * n_ + k, i * n_ + k + 1, (i + 1) * n_ + k, (i + 1) * n_ + k + 1; T_ += [(a, c_, b), (b, c_, d)]
+    P_, U_, T_ = np.vstack(P_), np.vstack(U_), np.array(T_)
+    for tz, tx in [(.07, .16), (.07, -.16), (.20, .19), (.20, -.19), (.58, .25), (.58, -.25), (.70, .32), (.70, -.32), (.70, 0), (.83, .24), (.83, -.24)]:  # studs
+        a_ = np.arange(6) * np.pi / 3; o = len(P_); q = np.array([np.interp(tz, t, cx) + sg * tx, y0 + .02, z0 + tz * (z1 - z0)]); ring = lambda r_, y_: np.c_[q[0] + r_ * np.cos(a_), np.full(6, q[1] + y_), q[2] + r_ * np.sin(a_)]
+        P_ = np.vstack([P_, ring(.075, 0), ring(.045, -.13)]); U_ = np.vstack([U_, np.tile([tz, .5 if 0 else .99], (12, 1))]); T_ = np.vstack([T_, [(o + k, o + 6 + k, o + (k + 1) % 6) for k in range(6)], [(o + (k + 1) % 6, o + 6 + k, o + 6 + (k + 1) % 6) for k in range(6)], [(o + 6, o + 6 + k + 1, o + 6 + k) for k in range(1, 5)]])
+    if sg < 0: T_ = T_[:, [0, 2, 1]]
+    a, b, c_ = (P_[T_[:, k]] for k in range(3)); nn = np.cross(b - a, c_ - a); cen = P_.mean(0)
+    if ((((a + b + c_) / 3 - cen) * nn).sum(1)).sum() < 0: T_ = T_[:, [0, 2, 1]]  # outside faces out
+    we = np.zeros((len(P_), NB)); k_ = smooth(.60, .74, (P_[:, 2] - z0) / (z1 - z0)); we[:, idx("toe")] = k_; we[:, idx("foot")] = 1 - k_
+    return np.hstack([np.hstack([P_ + (V[ft_] - BASE[ft_]).mean(0) for V in SHAPES]), np.c_[BOOT[0] + U_[:, 0] * BOOT[2], BOOT[1] + U_[:, 1] * BOOT[3]], we, np.zeros((len(P_), 4))]), T_, y0
+_l, _r = boot("L", 1), boot("R", -1); boots = (np.vstack([_l[0], _r[0]]), np.vstack([_l[1], _r[1] + len(_l[0])])); SOLE = _l[2]; GROUND = SOLE - .05  # half of each stud is in the grass
 
 # body, split into skin that shows and the lower legs that become socks
 body = bg == "body"
@@ -213,11 +255,10 @@ for V in SHAPES:
     n = np.zeros_like(V); t = bf[body]; fn = np.cross(V[t[:, 1]] - V[t[:, 0]], V[t[:, 2]] - V[t[:, 0]])
     for k in range(3): np.add.at(n, t[:, k], fn)
     nrm.append(n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9))
-W1 = W / np.maximum(W.sum(1, keepdims=True), 1e-9)
 wsum = lambda names: W1[:, [BONES.index(n) for n in names]].sum(1)
 leg = wsum([b + s for s in "LR" for b in ("thigh", "shin", "foot", "toe")])
 lower = wsum([b + s for s in "LR" for b in ("shin", "foot", "toe")])
-hand = wsum(["handL", "handR"]); arm = wsum(["farmL", "farmR"]) + hand
+hand = wsum(["handL", "handR"]); arm = wsum(["farmL", "farmR", "uarmL", "uarmR"]) + hand
 # face masks
 HJ = HEADS["head"]; y, z, x = BASE[:, 1], BASE[:, 2], np.abs(BASE[:, 0])
 headw = wsum(["head", "neck"])
@@ -243,12 +284,12 @@ for side in "LR":
     under |= (((rows[tri][:, :, :3] - o_) @ d_).max(1) < edge - .12) & (rows[tri][:, :, 0].mean(1) * sg > 1.2) & (wsum(["uarm" + side, "clav" + side])[fo].mean(1) > .4)
 print("arm triangles hidden by sleeves:", int((under & ~hide).sum()))
 skin1 = compact(rows, tri[~isleg & ~hide & ~under])
-knee = clip(rows, tri[isleg & (rows[tri][:, :, 1].mean(1) < HIP)], lambda r: HEM + .4 - r[:, 1]); knee = clip(*knee, lambda r: r[:, 1] - (SOCK - .12))
+knee = clip(rows, tri[isleg & (rows[tri][:, :, 1].mean(1) < HIP)], lambda r: HEM + .2 - r[:, 1]); knee = clip(*knee, lambda r: r[:, 1] - (SOCK - .12))
 skin = (np.vstack([skin1[0], knee[0]]), np.vstack([skin1[1], knee[1] + len(skin1[0])]))
 off = [(V + n * .055).copy() for V, n in zip(SHAPES, nrm)]
 c, uv, tri, vi = corners(np.hstack([np.hstack(off), W1, MASK * 0]), bf[body], uvb, bft[body])
 rows = np.hstack([c[:, :NS * 3], uv, c[:, NS * 3:]])
-sk = clip(rows, tri[lower[vi][tri].mean(1) > .5], lambda r: SOCK - r[:, 1]); sk = clip(*sk, lambda r: r[:, 1] - (ANK - .25))
+sk = clip(rows, tri[lower[vi][tri].mean(1) > .5], lambda r: SOCK - r[:, 1]); sk = clip(*sk, lambda r: r[:, 1] - (SOLE + COLLAR))  # the rest is inside the boot
 r = sk[0]; ang = np.arctan2(r[:, 2] - HEADS["shinL"][2], np.abs(r[:, 0]) - abs(HEADS["shinL"][0]))
 r[:, UV0] = .70 + .28 * (np.abs(ang) / np.pi); r[:, UV0 + 1] = .01 + .145 * np.clip((SOCK - r[:, 1]) / (SOCK - ANK + .25), 0, 1)
 socks = (r, sk[1])
@@ -267,12 +308,12 @@ def hair_part(folder, name, cell):
     c, uv, tri, vi = corners(np.hstack(fits), f, vt, ft); wh = np.zeros((len(c), NB)); wh[:, BONES.index("head")] = 1
     u = (cell % 4 + .01 + np.clip(uv[:, 0], 0, 1) * .98) / 4; vv = (cell // 4 + .01 + (1 - np.clip(uv[:, 1], 0, 1)) * .98) / 2
     return np.hstack([c, np.c_[u, vv], wh, np.zeros((len(c), 4))]), tri
-brow = hair_part("eyebrows", "eyebrow001", 7)
+brow = hair_part("eyebrows", "eyebrow012", 7)
 def tex(folder, name):
     p = [l.split()[1] for l in open(glob.glob(f"{SYS}/{folder}/{name}/*.mhmat")[0]) if l.startswith("diffuseTexture")][0]
     return cv2.imread(f"{SYS}/{folder}/{name}/{p}", cv2.IMREAD_UNCHANGED)
 C = 512; atlas = np.zeros((C * 2, C * 4, 4), np.uint8)
-for i, (fo, n) in enumerate([("hair", h) for h in HAIR] + [("eyebrows", "eyebrow001")]):
+for i, (fo, n) in enumerate([("hair", h) for h in HAIR] + [("eyebrows", "eyebrow012")]):
     t = cv2.resize(tex(fo, n), (C, C), interpolation=cv2.INTER_AREA); a = t[..., 3] if t.shape[2] == 4 else np.full((C, C), 255, np.uint8)
     g = cv2.cvtColor(t[..., :3], cv2.COLOR_BGR2GRAY).astype(float); med = np.median(g[a > 128]) if (a > 128).any() else 128
     g = np.clip(128 * (g / max(med, 1)) ** .75, 20, 255).astype(np.uint8)
@@ -300,10 +341,7 @@ ao = cv2.resize(cv2.imread(f"{SYS}/clothes/male_casualsuit06/male_casualsuit06_a
 ao = np.maximum(ao, 95); cut = int(.425 * 2048); ao[cut:] = np.maximum(ao[cut:], 185)
 band = ao[cut:int(.535 * 2048)]; band[:] = np.maximum(band, 205)
 r0 = int(.66 * H); n[r0:, int(.58 * 2048):] = (255, 128, 128); ao[r0:, int(.58 * 2048):] = 255
-# boot shading only: brightness of the CC0 trainer texture, heavily smoothed so no maker's mark survives
-b = cv2.cvtColor(tex("clothes", "shoes06")[..., :3], cv2.COLOR_BGR2GRAY); b = cv2.medianBlur(b, 21); b = cv2.GaussianBlur(b, (0, 0), 6).astype(float)
-b = np.clip(170 + (b - b.mean()) * .55, 110, 235)
-x0, y0, ww_, hh = int(.785 * 2048), int(.68 * H), int(.20 * 2048), int(.30 * H); ao[y0:y0 + hh, x0:x0 + ww_] = cv2.resize(b, (ww_, hh)).astype(np.uint8)
+x0, y0, ww_, hh = int(.775 * 2048), int(.67 * H), int(.225 * 2048), int(.33 * H); ao[y0:y0 + hh, x0:x0 + ww_] = 255; n[y0:y0 + hh, x0:x0 + ww_] = (255, 128, 128)  # the boots are painted in kit.js
 nf = cv2.GaussianBlur(n.astype(np.float32), (0, 0), 3.5); nf = cv2.resize(nf, (1024, 676), interpolation=cv2.INTER_AREA) + np.random.default_rng(0).normal(0, .9, (676, 1024, 3))
 cv2.imwrite(f"{OUT}/cloth_n.jpg", nf.clip(0, 255).round().astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])
 cv2.imwrite(f"{OUT}/cloth_ao.jpg", cv2.resize(ao, (1024, 676), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 86])
@@ -325,7 +363,7 @@ def put(a, dt):
     o = len(blob); blob.extend(a.tobytes()); return [o, int(a.size)]
 for k, (r, t) in parts.items():
     pos = r[:, :3].copy(); pos[:, 1] -= GROUND; pos *= S
-    d = np.stack([(r[:, 3 + 3 * i:6 + 3 * i] - r[:, :3]) * S for i in range(NS - 1)], 1)     # n x shapes x 3
+    d = np.stack([(r[:, 3 + 3 * i:6 + 3 * i] - r[:, :3]) * S for i in range(BODY if k == "kit" else NS - 1)], 1)     # n x shapes x 3
     w = r[:, W0:W0 + NB]; idx = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, idx, 1); ww /= ww.sum(1, keepdims=True)
     wq = np.round(ww * 255).astype(int); wq[:, 0] += 255 - wq.sum(1)
     _, pid = np.unique(np.round(pos * 2e4).astype(np.int64), axis=0, return_inverse=True)
@@ -488,10 +526,10 @@ for out, src, lp in (("slide", "Slide_Start", 0), ("slideup", "Slide_Exit", 0), 
 # ---- running strides. Motion capture of ordinary people jogging looked hunched on these bodies, so the strides are built from the joint angles
 # measured on trained runners (sagittal curves after Novacheck 1998 and Mann & Hagy 1980): x = share of the stride since the foot landed, y = degrees.
 RUNS = {  # duty: share of the stride a foot is on the ground; ahead: where the toes land in front of the hips (m); swing: thigh and knee angle while the foot is in the air
-    "jog": dict(speed=2.8, duty=.38, ahead=.36, lean=6, hipy=.905, bob=.030, push=42, swing=[(.47, -10, 46), (.56, 6, 78), (.65, 24, 88), (.74, 36, 76), (.83, 38, 48), (.92, 33, 22)], arm=(-34, 12), elbow=(82, 100), yaw=6, twist=11),
-    "run": dict(speed=4.5, duty=.31, ahead=.39, lean=8, hipy=.900, bob=.032, push=48, swing=[(.39, -15, 45), (.49, 4, 90), (.59, 32, 104), (.69, 50, 90), (.79, 52, 56), (.89, 41, 23)], arm=(-46, 22), elbow=(78, 104), yaw=7, twist=14),
-    "fast": dict(speed=6.5, duty=.26, ahead=.40, lean=10, hipy=.900, bob=.028, push=52, swing=[(.34, -20, 50), (.44, 4, 100), (.54, 36, 118), (.65, 61, 102), (.75, 65, 70), (.85, 53, 33), (.93, 39, 17)], arm=(-55, 34), elbow=(76, 108), yaw=8, twist=16),
-    "sprint": dict(speed=8.8, duty=.215, ahead=.39, lean=12, hipy=.905, bob=.024, push=55, swing=[(.29, -23, 50), (.39, 2, 104), (.49, 38, 128), (.60, 67, 112), (.70, 74, 82), (.80, 64, 46), (.89, 47, 21)], arm=(-62, 44), elbow=(74, 112), yaw=9, twist=18)}
+    "jog": dict(speed=2.8, duty=.345, duty0=.38, ahead=.33, lean=5, hipy=.925, bob=.030, push=52, swing=[(.47, -10, 46), (.56, 6, 78), (.65, 24, 88), (.74, 36, 76), (.83, 38, 48), (.92, 33, 22)], arm=(-34, 12), elbow=(82, 100), yaw=6, twist=11),
+    "run": dict(speed=4.5, duty=.27, duty0=.31, ahead=.35, lean=7, hipy=.920, bob=.032, push=58, swing=[(.39, -15, 45), (.49, 4, 90), (.59, 32, 104), (.69, 50, 90), (.79, 52, 56), (.89, 41, 23)], arm=(-46, 22), elbow=(78, 104), yaw=7, twist=14),
+    "fast": dict(speed=6.5, duty=.22, duty0=.26, ahead=.345, lean=9, hipy=.918, bob=.028, push=62, swing=[(.34, -20, 50), (.44, 4, 100), (.54, 36, 118), (.65, 61, 102), (.75, 65, 70), (.85, 53, 33), (.93, 39, 17)], arm=(-55, 34), elbow=(76, 108), yaw=8, twist=16),
+    "sprint": dict(speed=8.8, duty=.182, duty0=.215, ahead=.335, lean=11, hipy=.918, bob=.024, push=64, swing=[(.29, -23, 50), (.39, 2, 104), (.49, 38, 128), (.60, 67, 112), (.70, 74, 82), (.80, 64, 46), (.89, 47, 21)], arm=(-62, 44), elbow=(74, 112), yaw=9, twist=18)}
 cyc = lambda v: .8 + .52 * v - .0156 * v * v  # metres per stride at speed v; engine.js uses the same formula
 Rx = lambda d: Ro.from_euler("x", d, degrees=True).as_matrix(); Ry_ = lambda d: Ro.from_euler("y", d, degrees=True).as_matrix(); Rz = lambda d: Ro.from_euler("z", d, degrees=True).as_matrix()
 H_ = {b: (HEADS[b] - [0, GROUND, 0]) * S for b in BONES}
@@ -499,7 +537,7 @@ def frame(d, ax): d = d / np.linalg.norm(d); ax = ax - d * (ax @ d); ax /= np.li
 def two(d0, a0, d1, a1): return frame(d1, a1) @ frame(d0, a0).T  # rotation that takes direction d0 to d1 and hinge a0 to a1
 def stride(c):
     dist = cyc(c["speed"]); D = c["duty"]; on = D * dist; W_ = [{} for _ in range(NP)]; hip = np.zeros((NP, 3)); con = {}; land = {"L": -.10, "R": .40}  # frame 0: left leg furthest in front, just before it lands
-    toe0 = H_["toeL"][1]; ank = H_["footL"] - H_["toeL"]; ground = {}
+    far = []; toe0 = H_["toeL"][1]; ank = H_["footL"] - H_["toeL"]; ground = {}
     for i in range(NP):
         p = i / NP; W = W_[i]; mid = (p + land["L"] * -0 - (-land["L"]) - D / 2) * 4 * np.pi  # the hips are lowest halfway through each contact
         hip[i] = [.012 * np.sin((p - .10 - D / 2 + .25) * 2 * np.pi), c["hipy"] - c["bob"] * np.cos(mid) * .5, 0]
@@ -517,10 +555,10 @@ def stride(c):
             l1, l2 = np.linalg.norm(H_["shin" + s_] - H_["thigh" + s_]), np.linalg.norm(H_["foot" + s_] - H_["shin" + s_])
             def angles(q_):  # thigh and knee angle that put the ankle where the stance needs it, for hips at rest height
                 t_ = stance(q_)[0] - np.array([hj[0], c["hipy"], 0]); d_ = min(np.hypot(t_[1], t_[2]), (l1 + l2) * .998); k_ = np.pi - np.arccos((l1 * l1 + l2 * l2 - d_ * d_) / (2 * l1 * l2)); return np.degrees([np.arctan2(t_[2], -t_[1]) + np.arcsin(l2 * np.sin(k_) / d_), k_])
-            if q < D: a, pit = stance(q)
+            if q < D: a, pit = stance(q); far.append(np.linalg.norm(a - hj) / (l1 + l2))
             else:  # in the air: from the angles at toe-off, through the measured ones, to the angles at landing, without a jump in speed at either end
                 from scipy.interpolate import CubicSpline
-                A0, A1, e = angles(D), angles(0.), .02; K_ = np.array(c["swing"]); cs = CubicSpline(np.r_[D, K_[:, 0], 1.], np.vstack([A0, K_[:, 1:], A1]), bc_type=((1, (A0 - angles(D - e)) / e), (1, (angles(e) - A1) / e)))
+                A0, A1, e = angles(D), angles(0.), .02; K_ = np.array(c["swing"], float); K_[:, 0] = 1 - (1 - K_[:, 0]) * (1 - D) / (1 - c["duty0"]); cs = CubicSpline(np.r_[D, K_[:, 0], 1.], np.vstack([A0, K_[:, 1:], A1]), bc_type=((1, (A0 - angles(D - e)) / e), (1, (angles(e) - A1) / e)))
                 t, k_ = np.radians(cs(q)); k_ = max(k_, .05); a = hj + np.array([0, -l1 * np.cos(t) - l2 * np.cos(t - k_), l1 * np.sin(t) + l2 * np.sin(t - k_)]); a[0] = x_t + sg * .012 * np.sin(np.pi * (q - D) / (1 - D)); u = (q - D) / (1 - D)
                 w_ = 1 - smooth(0, .25, u) if u < .5 else smooth(.8, 1, u); tgt = stance(D if u < .5 else 0.)[0]; end = hj + np.array([0, *[(-l1 * np.cos(x0) - l2 * np.cos(x0 - x1), l1 * np.sin(x0) + l2 * np.sin(x0 - x1)) for x0, x1 in [np.radians(A0 if u < .5 else A1)]][0]]); a = a + (tgt - end) * [0, 1, 1] * w_  # the hips move up and down a little
                 free = np.degrees(k_ - t) + 10 * np.sin(np.pi * min(u * 1.6, 1)) - 6  # the foot hangs roughly square to the shin
@@ -531,6 +569,7 @@ def stride(c):
             ab = np.radians(17 - 5 * ph_); W["clav" + s_] = W["chest"] @ Rz(sg * -5) @ Ry_(-sg * 6 * ph_)
             u1 = np.array([sg * np.sin(ab), -np.cos(ab) * np.cos(ua), np.cos(ab) * np.sin(ua)]); inn = np.radians(9 + 13 * (.5 + .5 * ph_)); f1 = np.array([-sg * np.sin(inn), -np.cos(inn) * np.cos(ua + e_), np.cos(inn) * np.sin(ua + e_)]); C_ = Ry_(c["twist"] * .45 * s1) @ Rx(c["lean"] * .5); u1, f1 = C_ @ u1, C_ @ f1; hx = np.cross(f1, u1)
             arm_to(W, s_, u1, f1, hx)
+    print("   leg reach while planted (above 1 the foot would slip): %.3f" % max(far))
     return local(W_), hip, dict(speed=c["speed"], dist=round(float(dist), 3), cycle=1, con=["".join("1" if x else "0" for x in con[s_]) for s_ in "LR"])
 def local(W_):  # world rotations -> rotation of every bone in its parent
     q = np.zeros((len(W_), NB, 4))
@@ -538,13 +577,14 @@ def local(W_):  # world rotations -> rotation of every bone in its parent
         for k, b in enumerate(BONES): q[i, k] = Ro.from_matrix(W_[i][b] if PAR[b] is None else W_[i][PAR[b]].T @ W_[i][b]).as_quat()
         if i: fl = (q[i] * q[i - 1]).sum(-1) < 0; q[i][fl] *= -1
     return q
+LEGL = sum(np.linalg.norm(H_[b + "L"] - H_[a + "L"]) for a, b in (("thigh", "shin"), ("shin", "foot"))); STAND = H_["footL"][1] + LEGL * .9955 - (H_["thighL"] - H_["hips"])[1]; print("leg", LEGL, "standing hips", STAND)
 def standing(n=90):  # relaxed, upright, breathing, weight moving slowly from one leg to the other
     W_, hip = [{} for _ in range(n)], np.zeros((n, 3))
     for i in range(n):
-        p = i / n * 2 * np.pi; W = W_[i]; br = np.sin(2 * p); hip[i] = [.012 * np.sin(p), .938, -.01]; W["hips"] = Rz(-1.2 * np.sin(p)) @ Rx(3); W["spine"] = Rz(.6 * np.sin(p)) @ Rx(1); W["chest"] = Rx(1 - .8 * br); W["neck"] = Rx(3); W["head"] = Ry_(2 * np.sin(p + 1)) @ Rx(1)
+        p = i / n * 2 * np.pi; W = W_[i]; br = np.sin(2 * p); hip[i] = [.012 * np.sin(p), STAND, -.01]; W["hips"] = Rz(-1.2 * np.sin(p)) @ Rx(3); W["spine"] = Rz(.6 * np.sin(p)) @ Rx(1); W["chest"] = Rx(1 - .8 * br); W["neck"] = Rx(3); W["head"] = Ry_(2 * np.sin(p + 1)) @ Rx(1)
         for s_, sg in (("L", 1), ("R", -1)):
-            hj = hip[i] + W["hips"] @ (H_["thigh" + s_] - H_["hips"]); leg_to(W, s_, sg * 2.2, hj, np.array([sg * .125, H_["footL"][1], .035 * sg]), 0, 0)
-            ab, e_ = np.radians(13 + .8 * br), np.radians(20 + 1.5 * br); W["clav" + s_] = W["chest"] @ Rz(sg * -4); u1 = np.array([sg * np.sin(ab), -np.cos(ab), np.sin(np.radians(-3))]); u1 /= np.linalg.norm(u1); f1 = np.array([sg * .03, -np.cos(e_), np.sin(e_)]); f1 /= np.linalg.norm(f1); arm_to(W, s_, u1, f1, np.cross(f1, u1))
+            hj = hip[i] + W["hips"] @ (H_["thigh" + s_] - H_["hips"]); leg_to(W, s_, sg * 2.2, hj, np.array([sg * .115, H_["footL"][1], hj[2] - .02 + .03 * sg]), 0, 0)  # the ankles stay under the hips: knees almost straight
+            ab, e_ = np.radians(7 + .8 * br), np.radians(15 + 1.5 * br); W["clav" + s_] = W["chest"] @ Rz(sg * -4); u1 = np.array([sg * np.sin(ab), -np.cos(ab), np.sin(np.radians(-3))]); u1 /= np.linalg.norm(u1); f1 = np.array([sg * .03, -np.cos(e_), np.sin(e_)]); f1 /= np.linalg.norm(f1); arm_to(W, s_, u1, f1, np.cross(f1, u1))
     return local(W_), hip
 def leg_to(W, s_, out, hj, a, pit, toe):  # ankle at a: the knee follows from the two leg lengths, its hinge almost straight across the body
     A_, B_ = H_["shin" + s_] - H_["thigh" + s_], H_["foot" + s_] - H_["shin" + s_]; l1, l2 = np.linalg.norm(A_), np.linalg.norm(B_); T_ = a - hj; d = min(np.linalg.norm(T_), (l1 + l2) * .998); T_ = T_ / np.linalg.norm(T_); ax = np.array([1., 0, 0]); ax = ax - T_ * (ax @ T_); ax /= np.linalg.norm(ax); fw_ = np.cross(ax, T_); fw_ = fw_ if fw_[2] > 0 else -fw_

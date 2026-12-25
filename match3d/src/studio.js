@@ -16,7 +16,7 @@ export class Studio {
   /** p: a player from the database, num: his shirt number, kit: the club colours (his own club by default) */
   dress(p, num, kit) {
     if (this.m) { this.scene.remove(this.m.root); this.m.dispose(); } const gk = p.pos === "GK", c = kit || clubKit(p.club), k = gk ? keeperKit(c, c, 0) : c, look = lookOf(p, gk, k);
-    this.m = this.kit.createPlayer(look, paintKit({ ...k, boots: look.boots }, p.name, num, this.kit.clothAO)); this.scene.add(this.m.root); this.x = 0; this.v = 0; this.ph = 0.1; this.hands = gk; this.h = (p.h || 181) / 100; for (let i = 0; i < 20; i++) this.step(0.05, 0);
+    this.m = this.kit.createPlayer(look, paintKit({ ...k, boots: look.boots, boots2: look.boots2 }, p.name, num, this.kit.clothAO)); this.scene.add(this.m.root); this.x = 0; this.v = 0; this.ph = 0.1; this.hands = gk; this.h = (p.h || 181) / 100; for (let i = 0; i < 20; i++) this.step(0.05, 0);
   }
   step(dt, speed) { this.v += (speed - this.v) * Math.min(1, dt * 5); this.x += this.v * dt; this.ph = (this.ph + (this.v * dt) / cycle(this.v)) % 1; const m = this.m; m.root.position.set(this.x, 0, 0); m.root.rotation.y = Math.PI / 2; m.update({ x: this.x, z: 0, yaw: Math.PI / 2, phase: this.ph, speed: this.v, moveYaw: 0, look: this.look || 0, dt }); }
   /** freeze him at one point of the stride (0-1) */
