@@ -15,6 +15,7 @@
       <button class="top-nav-btn" id="nav-play" data-view="play">Play</button>
       <button class="top-nav-btn" id="nav-draft" data-view="draft">Draft</button>
       <button class="top-nav-btn" id="nav-season" data-view="season">Season</button>
+      <button class="top-nav-btn" id="nav-model" data-view="model">The model</button>
       <button class="top-nav-btn" id="nav-diagnostics" data-view="diagnostics">Accuracy</button>
     </nav>
     <button class="gear" id="help-btn">Help and settings</button>
@@ -130,6 +131,20 @@
       <div><h3 id="sim-h"></h3><p class="note">A taller column means a more likely total.</p><div class="cols" id="sim-chart"></div><div class="colx" id="sim-x"></div></div>
       <div><div class="bar2"><h3>League table</h3><button class="link" id="export-csv-btn">Download as CSV</button></div>
         <div class="scr"><table class="t"><thead><tr><th class="l">#</th><th class="l">Club</th><th>Played</th><th>Goal diff.</th><th>Points</th><th>At the end</th><th>Champions</th><th>Top four</th><th>Relegated</th></tr></thead><tbody id="standings-body"></tbody></table></div></div>
+    </section>
+
+    <!-- ==================== HOW THE PREDICTION IS MADE ==================== -->
+    <section id="view-model" class="hidden">
+      <div class="intro bar2"><div><h2>How a prediction is made</h2><p class="lead">Follow one match through the machine, from old results to the final percentages. Every number on this page is the real one.</p></div>
+        <div class="setup"><label class="field">Home <select class="sel" id="md-home"></select></label><label class="field">Away <select class="sel" id="md-away"></select></label></div></div>
+      <ol class="flow" aria-label="The steps"><li><b id="md-n"></b><span>old matches</span></li><li><b>10</b><span>facts about this match</span></li><li><b>2</b><span>small models</span></li><li><b id="md-out"></b><span>home win, draw, away win</span></li></ol>
+      <article class="step"><div><h3><i>1</i>Learn from old matches</h3><p id="md-data"></p></div><div><p class="note">Each old match gives the model one example: this is what we knew before kick-off, and this is how it ended. Nothing from after the kick-off is ever used, because that would be cheating.</p></div></article>
+      <article class="step wide"><div><h3><i>2</i>Turn the match into ten numbers</h3><p>The model never sees names or badges. It only sees the difference between the two clubs in ten facts. A long bar means the fact is unusual, compared with a normal match. For goals and shots allowed, plus means that the home club allowed fewer.</p></div><div class="scr"><table class="t" id="md-facts"></table></div></article>
+      <article class="step wide"><div><h3><i>3</i>Weigh the facts</h3><p>While learning, the model gave every fact a weight. Fact times weight gives points for one of the clubs. This is called <b>logistic regression</b>. It is a simple kind of machine learning, and its big advantage is that you can see why it says something.</p></div><div class="why" id="md-why"></div></article>
+      <article class="step"><div><h3><i>4</i>Points become percentages</h3><p>All points together give three scores. A formula called <b>softmax</b> turns them into three chances that add up to 100%.</p></div><div id="md-probs"></div></article>
+      <article class="step"><div><h3><i>5</i>A second model guesses the goals</h3><p>The same ten facts go into a <b>Poisson regression</b>, the usual tool for counting things such as goals. It gives an average number of goals per club, and from that the chance of every score. The 3D match uses these averages too, so a match on the Play page follows the prediction.</p></div><div id="md-goals"></div></article>
+      <article class="step"><div><h3><i>6</i>Test it on matches it has never seen</h3><p id="md-test"></p></div><div id="md-bars"></div></article>
+      <article class="step"><div><h3><i>7</i>What it does not know</h3><p>It does not know about injuries, a new manager, tired legs or the weather. When you change a line-up or a formation on the Predict page, the numbers move by fixed rules that we wrote ourselves from the player ratings. The model did not learn those rules.</p></div><div><details class="more-d"><summary>For analysts: the formulas</summary><div id="md-form" class="form"></div></details></div></article>
     </section>
 
     <!-- ==================== THE MODEL ==================== -->
@@ -379,7 +394,7 @@
           value: (MODEL.clf_coef[0][i] - MODEL.clf_coef[2][i]) * zv
         }));
 
-        return { probs, lamH, lamA, contribs, hXi, aXi };
+        return { probs, lamH, lamA, contribs, hXi, aXi, raw, z, logits };
       }
 
       function getSvgPoint(evt) {
@@ -527,6 +542,24 @@
         const f = currentFixture(), side = $("play-side"), cur = side.value; if (fixture) { renderFixture(f); $("scenario-status").textContent = "One game of your drafted season."; $("scenario-status").hidden = false; } else updateMatchLab();
         side.innerHTML = ""; [["", "Just watch"], ["0", `I play as ${f.clubs[0]}`], ["1", `I play as ${f.clubs[1]}`]].forEach(([v, t]) => side.add(new Option(t, v))); side.value = cur; side.onchange = () => $("play-level-box").classList.toggle("hidden", side.value === ""); side.onchange();
       }
+      // ==================== THE MODEL, STEP BY STEP ====================
+      const FACT_UNIT = { elo_diff: "rating points", ppg_5_diff: "points per match", gf_5_diff: "goals per match", ga_5_diff: "goals per match", sot_5_diff: "per match", sot_conc_5_diff: "per match", shots_5_diff: "per match", corners_5_diff: "per match", fouls_5_diff: "per match", venue_ppg_diff: "points per match" };
+      function renderModel() {
+        const h = $("md-home").value, a = $("md-away").value, c = inferMatch(h, a, false), M = DATA.meta, T = DATA.metrics, sg = (v, d) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d), names = [`${h} win`, "Draw", `${a} win`]; TXI.paint(h, a);
+        $("md-n").textContent = M.total_matches.toLocaleString("en"); $("md-out").textContent = c.probs.map((x) => pct(x)).join(", ");
+        $("md-data").innerHTML = `The data holds <b>${M.total_matches.toLocaleString("en")} Premier League matches</b> since August 2023, up to ${new Date(M.latest_match_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}: results, shots, corners and fouls. It comes from football-data.co.uk.`;
+        $("md-facts").innerHTML = `<thead><tr><th class="l">Fact, ${esc(h)} compared with ${esc(a)}</th><th>Difference</th><th class="l">How unusual</th></tr></thead><tbody>${FEAT_NAMES.map((f, i) => `<tr><td class="l">${FEAT_LABELS[f]}</td><td>${sg(c.raw[i], f === "elo_diff" ? 0 : 2)} <small>${FACT_UNIT[f]}</small></td><td class="l"><span class="dev"><i style="${c.z[i] >= 0 ? "left:50%" : "right:50%"};width:${Math.min(50, Math.abs(c.z[i]) * 17)}%"></i></span></td></tr>`).join("")}</tbody>`;
+        const s = [...c.contribs].sort((x, y) => Math.abs(y.value) - Math.abs(x.value)), mx = Math.max(0.02, ...s.map((q) => Math.abs(q.value)));
+        $("md-why").innerHTML = `<div class="r hd2"><span></span><span><span>Points for ${esc(h)}</span><span>Points for ${esc(a)}</span></span></div>` + s.map((q) => { const w = (48 * Math.abs(q.value)) / mx, up = q.value >= 0; return `<div class="r"><span>${FEAT_LABELS[q.key]}</span><span class="t"><i class="${up ? "hb" : "ab2"}" style="${up ? "right" : "left"}:50%;width:${w}%"></i></span></div>`; }).join("");
+        const bar = (n, v, w, k) => `<div class="mb"><span>${n}</span><b>${v}</b><i style="width:${w}%;background:${k}"></i></div>`, col = ["var(--hm)", "#8b93bd", "var(--am)"];
+        $("md-probs").innerHTML = `<p class="note">Scores: ${names.map((n, i) => `${esc(n)} <b>${sg(c.logits[i], 2)}</b>`).join(", ")}</p>` + c.probs.map((p, i) => bar(esc(names[i]), pct(p), p * 100, col[i])).join("");
+        const g = (l) => [0, 1, 2, 3, 4].map((k) => poissonPmf(k, l)); let best = [0, 0, 0]; g(c.lamH).forEach((x, i) => g(c.lamA).forEach((y, j) => { if (x * y > best[2]) best = [i, j, x * y]; }));
+        $("md-goals").innerHTML = `<dl class="nums"><div><dt>${esc(h)}</dt><dd>${c.lamH.toFixed(2)}</dd></div><div><dt>${esc(a)}</dt><dd>${c.lamA.toFixed(2)}</dd></div></dl><p class="note" style="margin-top:16px">Average goals if this match were played many times. The most likely single score is <b>${best[0]}-${best[1]}</b>, and even that happens only ${pct(best[2])} of the time.</p>`;
+        const R = [["Always say home win", T.baseline_test], ["Only team strength", T.elo_only_test], ["This model, ten facts", T.logreg_test]], n = M.test_matches;
+        $("md-test").innerHTML = `For the test it learned from ${M.train_matches.toLocaleString("en")} matches and then predicted ${n} matches of this season. It named the right result in <b>${Math.round(T.logreg_test.accuracy * n)} of ${n}</b>. ${T.elo_only_test.accuracy > T.logreg_test.accuracy ? `Honest result: using only team strength did slightly better, with ${Math.round(T.elo_only_test.accuracy * n)}. With ${n} matches that gap is small enough to be luck, but the extra facts have not proved their worth yet.` : ""}`;
+        $("md-bars").innerHTML = R.map(([k, m], i) => bar(k, pct(m.accuracy, 1), m.accuracy * 100, i === 2 ? "var(--uv)" : "#b3bbdd")).join("") + `<p class="note" style="margin-top:12px">Right results out of 100 matches. Football has many surprises, so no method gets close to 100.</p>`;
+        $("md-form").innerHTML = `<p><b>Facts:</b> z = (x \u2212 mean) / standard deviation, with rolling means over the last 5 matches (8 for home and away form). Team strength is an Elo rating: start 1500, K = 20, home advantage 65, more for big wins, pulled 20% back to 1500 between seasons.</p><p><b>Result:</b> multinomial logistic regression, P(k) = exp(b<sub>k</sub> + w<sub>k</sub>\u00b7z) / \u03a3 exp(b<sub>j</sub> + w<sub>j</sub>\u00b7z), fitted by maximum likelihood with an L2 penalty of 25 (L-BFGS).</p><p><b>Goals:</b> two Poisson regressions, \u03bb = exp(b + w\u00b7z), L2 penalty 30. Scores assume that both clubs score independently.</p><p><b>Test:</b> split by time. Trained on 2023/24 to 2025/26, tested on 2026/27, scaling fitted on the training part only. The published model is then trained again on all matches.</p><p><b>Log-loss:</b> ${T.logreg_test.log_loss.toFixed(3)} for this model, ${T.elo_only_test.log_loss.toFixed(3)} for team strength alone, ${T.baseline_test.log_loss.toFixed(3)} for the average chances. Lower is better. All weights are on the Accuracy page. The code is in ml/train_pl_model.py.</p>`;
+      }
       function kickOff() {
         const side = $("play-side").value, back = () => { $("play-setup").classList.remove("hidden"); $("fixture").classList.remove("hidden"); $("play-stage").innerHTML = ""; };
         $("play-setup").classList.add("hidden"); $("fixture").classList.add("hidden");
@@ -535,8 +568,8 @@
       /** always starts from a clean page: a match that is running or finished is closed first */
       function show(v) {
         TXI.leave(); $("play-stage").innerHTML = ""; $("play-report").innerHTML = ""; $("play-setup").classList.remove("hidden"); state.view = v; document.querySelectorAll(".top-nav-btn").forEach((b) => (b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
-        ["match", "play", "draft", "season", "diagnostics"].forEach((id) => $(`view-${id}`).classList.toggle("hidden", id !== v)); $("fixture").classList.toggle("hidden", v !== "match" && v !== "play"); $("play-this-btn").classList.toggle("hidden", v === "play"); $("export-brief-btn").classList.toggle("hidden", v !== "match"); if (v !== "play") fixture = null;
-        if (v === "season") renderSeason(); else if (v === "diagnostics") renderDiagnostics(); else if (v === "play") renderPlaySetup(); else if (v === "match") updateMatchLab(); else if (!$("view-draft").childElementCount) TXI.mountDraft($("view-draft"), TXI.db, (f) => { fixture = f; show("play"); scrollTo(0, 0); });
+        ["match", "play", "draft", "season", "model", "diagnostics"].forEach((id) => $(`view-${id}`).classList.toggle("hidden", id !== v)); $("fixture").classList.toggle("hidden", v !== "match" && v !== "play"); $("play-this-btn").classList.toggle("hidden", v === "play"); $("export-brief-btn").classList.toggle("hidden", v !== "match"); if (v !== "play") fixture = null;
+        if (v === "season") renderSeason(); else if (v === "model") renderModel(); else if (v === "diagnostics") renderDiagnostics(); else if (v === "play") renderPlaySetup(); else if (v === "match") updateMatchLab(); else if (!$("view-draft").childElementCount) TXI.mountDraft($("view-draft"), TXI.db, (f) => { fixture = f; show("play"); scrollTo(0, 0); });
       }
 
       function init() {
@@ -544,7 +577,7 @@
         $("meta-data").textContent = `Learned from ${M.train_matches.toLocaleString("en")} matches of 2023/24 to 2025/26. The data has ${M.total_matches.toLocaleString("en")} matches up to ${new Date(M.latest_match_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, matchweek ${Math.max(...ORDER.map((t) => TEAMS[t].season2627.played))}.`;
         $("meta-train").textContent = `Football is hard to predict. We checked the predictions on ${M.test_matches} matches of this season that the model had never seen.${T.logreg_test.log_loss > T.elo_only_test.log_loss ? " So far, looking only at team strength works slightly better, so use the rest to understand a match, not to bet on it." : ""}`;
         $("meta-draws").textContent = `${draws} of the ${M.test_matches} test matches were draws (${((100 * draws) / M.test_matches).toFixed(0)}%). A draw is almost never the single most likely result, so look at the percentages and not only at the pick.`;
-        [...ORDER].sort().forEach((t) => [H, A, S].forEach((s) => s.add(new Option(t, t)))); H.value = state.home; A.value = state.away; S.value = state.simTeam;
+        [...ORDER].sort().forEach((t) => [H, A, S, $("md-home"), $("md-away")].forEach((s) => s.add(new Option(t, t)))); $("md-home").value = state.home; $("md-away").value = state.away; for (const [i, o] of [["md-home", "md-away"], ["md-away", "md-home"]]) $(i).addEventListener("change", () => { if ($(i).value === $(o).value) $(o).value = ORDER.find((t) => t !== $(i).value); renderModel(); }); H.value = state.home; A.value = state.away; S.value = state.simTeam;
         Object.keys(FORMATIONS).forEach((f) => ["home", "away"].forEach((s) => $(s + "-formation").add(new Option(f, f)))); $("home-formation").value = state.homeFormation; $("away-formation").value = state.awayFormation;
         const pick = (s, o, el, ot) => el.addEventListener("change", () => { const both = el.value === state[o]; if (both) { state[o] = state[s]; ot.value = state[o]; } state[s] = el.value; syncLineups(s === "home" || both, s === "away" || both); updateMatchLab(); }); pick("home", "away", H, A); pick("away", "home", A, H);
         for (const s of ["home", "away"]) $(s + "-formation").addEventListener("change", (e) => { state[s + "Formation"] = e.target.value; syncLineups(s === "home", s === "away"); updateMatchLab(); });

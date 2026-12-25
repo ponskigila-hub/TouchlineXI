@@ -10,31 +10,37 @@ Download or clone the repository and double-click `index.html`. Nothing to insta
 
 ## 3D match and Draft XI
 
-* **Help and settings** (top right): how the site works, a picture of the keyboard controls, and the settings (camera, graphics, sound, map, keys, commentary, replays, tour, glow and blur). It opens by itself on the first visit.
+* **Help and settings** (top right): how the site works, a picture of the keyboard controls, and the settings (controls, camera, graphics, sound, map, buttons and tips, commentary, replays, tour, glow and blur). It opens by itself on the first visit.
 * **Play**: 22 real players with their own pace, strong and weak foot, play styles and build. Watch, or take control with keyboard or gamepad. Goals come from the ball crossing the line, not from a pre-drawn result.
 
-  | | With the ball | Defending |
-  |---|---|---|
-  | `W A S D`, `Shift` | move, sprint | move, sprint |
-  | `J` | pass | hold: stay in front of the man |
-  | `K` | shoot | tackle |
-  | `L` | long ball or cross | slide |
-  | `I` | through ball | hold: call a second man |
-  | `U` / `E` / `Q` | placed shot / skill move / - | - / tackle / switch player |
+  The round buttons on the screen always show what each key does at that moment. **Easy** needs four keys and is the standard:
 
-  Hold `J`, `K`, `L`, `I` or `U` longer for more power. `Tab` or **Statistics** opens the numbers during the match.
+  | | You have the ball | They have the ball |
+  |---|---|---|
+  | Arrow keys or `W A S D` | move | move |
+  | `J` | pass | hold: run to the ball and win it |
+  | `K` or `Space` | shoot | slide |
+  | `L` | through ball | change player |
+  | `Shift` | sprint | sprint |
+
+  **All moves** (Help, Controls) adds the long ball, placed shot, skill move, stay close, tackle and call help. Hold a pass or shot key longer for more power. In the first match short tips appear when they are useful, and the match slows down while one is shown. `Tab` or **Statistics** opens the numbers during the match.
+* **Who has the ball**: his name stands above his head, your own player has a marker, and while you aim an arrow and a second name show where the ball will go. It can be switched off in the settings.
 * **Smoothness**: the match aims for 50 frames per second or more. If a computer cannot keep up, it gives up glow and blur, shadow detail and sharpness step by step and remembers the level for next time. The number is shown at the bottom right during a match.
 * **Weather**: clear, cloudy, light rain, heavy rain, or changing by itself, before the match or while it is being played. The light also moves on from afternoon to sunset, or from sunset to night. Rain makes the grass wet, so it mirrors the sky and the floodlights.
 * **Television**: a tour of the stadium before kick-off, a replay of every goal from two sides, and a page with the main numbers and the player of the match after the final whistle. Any key skips them.
 * **Sound**: crowd, songs, drums, clapping, rain, thunder, ball and whistle are made by code in `match3d/src/sound.js`. There are no recordings.
 * **Cards**: reckless fouls and fouls that stop an attack are yellow, a clear chance taken away or a wild slide from behind is red, and two yellows are a red. The team plays on with ten. The live percentages then change by a rough estimate, not by a trained model.
 * **Goals**: a card shows the scorer with his rating, his match rating and who gave the assist.
+* **Ratings you can see**: speed, finishing, passing, dribbling and defending are stretched, so a 95 plays clearly better than a 70. A top finisher aims closer to the posts and hides his shot better.
+* **Goalkeepers**: positioning and the play styles Rush Out and Footwork decide how far a keeper stands off his line, how early he runs out to a through ball, and whether he dives at the feet of an attacker.
 * **Player overview**: click a player in the line-ups. A 3D view, strong and weak points, all ratings against the average for his position in his league, play styles, a comparison with any other player, and a tab to swap positions.
 * **Statistics**: about 50 numbers per player (passing by type, dribbles, tackles tried and won, duels, pressures, fouls, running, goalkeeping), a pass map, a map of shots and defending, a heat map, passing networks, and a CSV download.
 * **Match report**: shot map, expected goals over time, player ratings, heatmaps, and a plain-language summary. "Play it 30 more times" shows whether the result was typical.
 * **Draft**: spin a club, pick a player, fill eleven places, play a 38-game season (34 in Germany), then open any fixture in 3D. Clubs from England, Spain, Italy and Germany.
 
-**How players move and defend.** Running strides are built from published sprint and jogging measurements (ground contact time, stride length, joint angles); walking, side-stepping and backpedalling are strides cut from the CMU motion-capture database. The engine picks the frame from the distance covered, a planted foot stays where it is, and the ball is touched when a foot comes through. The nearest defender runs to a point on the carrier's path, holds him up and chooses the moment to tackle while a second one covers. `npm test` fails if players can run through a whole team, jump from one place to another, or take a corner away from the flag.
+**How players move and defend.** Running strides are built from published sprint and jogging measurements (ground contact time, stride length, joint angles); walking, side-stepping and backpedalling are strides cut from the CMU motion-capture database. The engine picks the frame from the distance covered, a planted foot stays where it is, and the ball is touched when a foot comes through. A pass is let through to the foot, head or hands before it changes direction, and the leg reaches for it. The nearest defender runs to a point on the carrier's path, holds him up and chooses the moment to tackle while a second one covers. `npm test` fails if players can run through a whole team, jump from one place to another, or take a corner away from the flag.
+
+**How players decide.** Forward, sideways and backward passes, passes to the own keeper and pass success were compared per zone and per pressure with 95 real Premier League matches (season 2015/16, StatsBomb open data) and set to come close to them. A player who faces the wrong way turns with the ball before he passes, or uses his heel.
 
 **How the 3D match agrees with the model.** The match model gives expected goals for both teams. `match3d/src/tune.js` turns them into a finishing level so that the engine averages about the same number of goals. Check it with `node match3d/tools/calibrate.mjs 400`.
 
@@ -59,6 +65,7 @@ After editing `ml/template.html`, run `python ml/train_pl_model.py` to rebuild `
 | Bodies, kit, hair, skin | [MakeHuman](http://www.makehumancommunity.org) | CC0 |
 | Standing, sliding, jumping | [Quaternius Universal Animation Library](https://quaternius.com) | CC0 |
 | Walking, side-stepping, kicking | [CMU motion capture database](http://mocap.cs.cmu.edu) | Free to use |
+| Real match events, used only as averages | [StatsBomb Open Data](https://github.com/statsbomb/open-data) | Free for research with credit to StatsBomb |
 | Heights | [Wikidata](https://www.wikidata.org) | CC0 |
 | 3D library | [three.js](https://threejs.org) | MIT |
 | Fonts | [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) | SIL Open Font License, see `match3d/src/fonts/OFL.txt` |
@@ -74,6 +81,8 @@ No club badges, sponsors or player photos are used. The project is not affiliate
 * **Poisson Exact Scoreline Matrix**: Computes expected goals ($\lambda_H, \lambda_A$) via dual Poisson GLMs to render a 5×5 exact scoreline probability grid, most likely scoreline, Over/Under 2.5 Goals, and Both Teams to Score (BTTS) probabilities.
 
 * **Explainable ML Attribution**: Breaks down every match prediction into standardized Home-vs-Away log-odds feature contributions so coaching staff can see *why* the model favors a side rather than trusting a black-box output.
+
+* **The model**: Follows one match through the prediction step by step with the real numbers: the ten facts, their weights, the three percentages, the expected goals, and the honest test result.
 
 * **Rest-of-Season Monte Carlo Simulator**: Plays every fixture that is left, for all 20 clubs together, 2,000 times. Champions, top four and relegated are real finishing positions (points, then current goal difference), shown alongside the 2026/27 league table and Elo rankings.
 

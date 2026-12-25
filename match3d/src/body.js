@@ -4,7 +4,7 @@ import * as THREE from "three";
 const TA = { pos: Int16Array, delta: Int16Array, uv: Uint16Array, si: Uint8Array, sw: Uint8Array, mask: Uint8Array, pid: Uint16Array, q: Int16Array, hip: Int16Array };
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---- tiny quaternion helpers on flat arrays (xyzw)
 function qmul(o, oi, a, ai, b, bi) {
@@ -125,12 +125,22 @@ const turn_ = new Float32Array(4);
 const V = (a, i) => [a[i], a[i + 1], a[i + 2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a) => Math.sqrt(dot(a, a));
 const rotv = (q, v) => { const [x, y, z, w] = q, t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])]; return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]]; };
 const mul = (a, b) => { const o = [0, 0, 0, 1]; qmul(o, 0, a, 0, b, 0); return o; }, conj = (q) => [-q[0], -q[1], -q[2], q[3]], about = (n, a) => { const l = len(n) || 1, s = Math.sin(a / 2) / l; return [n[0] * s, n[1] * s, n[2] * s, Math.cos(a / 2)]; }, Q4 = (a, i) => [a[i], a[i + 1], a[i + 2], a[i + 3]];
+const near4 = (a, b, k) => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -k : k, o = a.map((v, i) => v * (1 - k) + b[i] * s), l = Math.hypot(...o); return o.map((v) => v / l); }, mix3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), bez = (a, b, c, u) => a.map((v, i) => v * (1 - u) * (1 - u) + 2 * b[i] * u * (1 - u) + c[i] * u * u);
 function legTo(P, thigh, shin, foot, target, footQ) {
   const { w, p, q } = P, H = V(p, thigh * 3), K = V(p, shin * 3), A = V(p, foot * 3), a = sub(K, H), b = sub(A, K), l1 = len(a), l2 = len(b), T = sub(target, H), d = Math.min(len(T), (l1 + l2) * 0.997), n = cross(a, b), bend = Math.acos(clamp(dot(a, b) / (l1 * l2), -1, 1)), want = Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
   const R = about(len(n) > 1e-4 ? n : [1, 0, 0], want - bend), leg = sub([K[0] + 0, K[1], K[2]], H), b2 = rotv(R, b), r = [leg[0] + b2[0], leg[1] + b2[1], leg[2] + b2[2]], ax = cross(r, T), S = about(len(ax) > 1e-6 ? ax : [1, 0, 0], Math.atan2(len(ax), dot(r, T)));
   const wt = mul(S, Q4(w, thigh * 4)), ws = mul(S, mul(R, Q4(w, shin * 4))), par = Q4(w, P.kit.parents[thigh] * 4), put = (o, i) => { q[i] = o[0]; q[i + 1] = o[1]; q[i + 2] = o[2]; q[i + 3] = o[3]; };
   put(mul(conj(par), wt), thigh * 4); put(mul(conj(wt), ws), shin * 4); put(mul(conj(ws), footQ), foot * 4);
 }
+
+// ---- ways to strike a ball. out: toes turned out (1.3 is the inside of the foot), toe: toes pointing down (laces), at: where on the foot, bs/bh: swing back and up, ft/fh: follow-through forward and up, cross: across the body, lean: trunk forward, tilt: trunk away from the leg
+const STRIKE = {
+  side: { out: 1.15, toe: 0.02, at: 0.42, bs: 0.36, bh: 0.16, ft: 0.4, fh: 0.16, cross: 0.05, lean: 0.12, tilt: 0.05 },
+  drive: { out: 0.22, toe: 0.72, at: 0.5, bs: 0.62, bh: 0.5, ft: 0.66, fh: 0.46, cross: 0.12, lean: 0.2, tilt: 0.15 },
+  finesse: { out: 0.8, toe: 0.2, at: 0.45, bs: 0.5, bh: 0.32, ft: 0.52, fh: 0.36, cross: 0.34, lean: 0.06, tilt: 0.17 },
+  loft: { out: 0.45, toe: 0.42, at: 0.55, bs: 0.6, bh: 0.42, ft: 0.62, fh: 0.62, cross: 0.16, lean: -0.1, tilt: 0.16 },
+  heel: { heel: 1, out: 0, toe: 0, at: 0, bs: 0.3, bh: 0.12, ft: 0.3, fh: 0.14, cross: 0, lean: 0.12, tilt: 0.05 },
+};
 
 // ---- materials
 // soft light around the edges: skin lets light through, cloth has a fine fuzz. Without it bodies look like plastic
@@ -164,6 +174,7 @@ export class PlayerModel {
     const skin = new THREE.MeshStandardMaterial({ map: kit.skinTex[look.skin || 0], roughness: 0.62, envMapIntensity: 0.55 }); skin.onBeforeCompile = skinCompile(u); skin.customProgramCacheKey = () => "txi-skin";
     const cloth = new THREE.MeshStandardMaterial({ map: kitTexture, normalMap: kit.clothN, normalScale: new THREE.Vector2(1.5, -1.5), roughness: 0.82, side: THREE.DoubleSide, envMapIntensity: 0.6 });
     const uTrim = { value: new THREE.Color(look.trim || "#ffffff") }, uFl = (this.uFl = { value: new THREE.Vector2(0, 0) }); // x: how much the cloth moves, y: time
+    this.uSh = { value: 0 }; // 1: he stands in the shadow of the roof
     cloth.onBeforeCompile = (s) => {
       s.uniforms.uTrim = uTrim; s.uniforms.uFl = uFl; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMask; varying vec4 vMask; varying vec3 vP; uniform vec2 uFl;").replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
         float loose=uFl.x*smoothstep(1.42,1.05,position.y)*smoothstep(.44,.56,position.y), w1=position.y*34.+position.x*19.+uFl.y*12., w2=position.y*19.-position.z*26.-uFl.y*8.; objectNormal+=vec3(cos(w2)*.35,cos(w1)*.5,-cos(w2)*.35)*loose;`).replace("#include <begin_vertex>", "#include <begin_vertex>\nvMask=aMask; vP=position; transformed+=normal*(sin(w1)+sin(w2))*.0065*loose;"); // shirt and shorts ripple when he runs
@@ -171,6 +182,7 @@ export class PlayerModel {
         float e=max(vMask.x,vMask.y*.68), w=fwidth(e)+1e-4; diffuseColor.rgb=mix(diffuseColor.rgb,uTrim*(gl_FrontFacing?1.:.45),smoothstep(.5-w,.5+w,e));
         if(!gl_FrontFacing) diffuseColor.rgb*=.55;`).replace("#include <opaque_fragment>", RIM(".28"));
     }; cloth.customProgramCacheKey = () => "txi-cloth";
+    for (const m of [skin, cloth]) { const o = m.onBeforeCompile; m.onBeforeCompile = (s) => { o(s); s.uniforms.uSh = this.uSh; s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uSh;").replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.-uSh; reflectedLight.directSpecular*=1.-uSh;"); }; }
     const hc = new THREE.Color(look.hairColor).multiplyScalar(4.2);
     const hair = new THREE.MeshStandardMaterial({ map: kit.hairTex, color: hc, alphaTest: 0.38, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.68, envMapIntensity: 0.5 });
     const hairPart = !kit.parts["hair_" + look.hair] ? "hair_none" : "hair_" + look.hair;
@@ -221,8 +233,9 @@ export class PlayerModel {
     if (s.tackle) this.lunge(P, s.tackle, s.ball);
     if (s.armUp) { P.solve(); const S = V(P.p, B.uarmR * 3), H = V(P.p, B.handR * 3), up = [S[0] - 0.1, S[1] + 0.54, S[2] + 0.12]; legTo(P, B.uarmR, B.farmR, B.handR, H.map((v, i) => v + (up[i] - v) * s.armUp + (i === 2 ? 0.25 * Math.sin(Math.PI * s.armUp) : 0)), mul(about([1, 0, 0], -2.6 * s.armUp), Q4(P.w, B.handR * 4))); P.solve(); } // shows a card
     // ---- weight: the body leans into acceleration and turns while the feet stay where they are; a planted foot does not slide
-    const busy = s.dive || this.actW > 0.3 || s.floor || s.tackle || s.stumble, lean = clamp((s.accel || 0) * 0.026, -0.17, 0.2), bank = clamp(Math.atan(((s.turn || 0) * this.v) / 9.81) * 0.55 + (this.sway || 0), -0.4, 0.4); this.lean += ((busy ? 0 : lean) - this.lean) * Math.min(1, dt * 7); this.bank += ((busy ? 0 : bank) - this.bank) * Math.min(1, dt * 8); if (this.sway) this.sway *= Math.exp(-dt * 6);
+    const busy = s.dive || s.kick || this.actW > 0.3 || s.floor || s.tackle || s.stumble, lean = clamp((s.accel || 0) * 0.026, -0.17, 0.2), bank = clamp(Math.atan(((s.turn || 0) * this.v) / 9.81) * 0.55 + (this.sway || 0), -0.4, 0.4); this.lean += ((busy ? 0 : lean) - this.lean) * Math.min(1, dt * 7); this.bank += ((busy ? 0 : bank) - this.bank) * Math.min(1, dt * 8); if (this.sway) this.sway *= Math.exp(-dt * 6);
     if (s.x !== undefined) this.plant(P, s, g, busy, wi);
+    if (s.kick) this.kick(P, s.kick); else if (s.reach?.w > 0.01) this.reach(P, s.reach, !!s.dive);
     P.write(this.skel.boneMatrices); this.uFl.value.set(0.12 + 0.88 * smooth(1, 6.5, v), this.idleT);
   }
   plant(P, s, g, busy, wi) {
@@ -245,12 +258,42 @@ export class PlayerModel {
     let dx = b[0] - H[0], dz = b[2] - 0.12 - H[2]; const d = Math.hypot(dx, dz), m = Math.min(1, 0.82 / (d || 1)); const to = [H[0] + dx * m, Math.max(rest * 0.9, 0.09) + 0.05 * Math.sin(Math.PI * smooth(0, 0.2, t)), H[2] + dz * m], from = A[k], tg = from.map((x, i) => x + (to[i] - x) * e), sup = A[1 - k], back = [sup[0], sup[1] + (rest - sup[1]) * e, sup[2] - 0.16 * e];
     legTo(P, k ? B.thighL : B.thighR, k ? B.shinL : B.shinR, k ? B.footL : B.footR, back, F[1 - k]); legTo(P, k ? B.thighR : B.thighL, k ? B.shinR : B.shinL, k ? B.footR : B.footL, tg, mul(about([0, 1, 0], -sd * 0.75 * e), F[k])); P.solve(); // the inside of the boot meets the ball
   }
+  /** striking the ball: swing back, standing foot beside the ball, the boot goes through it, follow-through along the ball's path.
+   *  t: seconds from the contact (negative before), at: the ball in his own frame, dir: where it goes, vel: his own speed, style: a line of STRIKE, wind: length of the swing back */
+  kick(P, s) {
+    const B = this.kit.b, H = this.kit.heads, S = STRIKE[s.style], { t, power: pw, wind: T0 } = s, k = s.foot, sd = k ? -1 : 1, J = [[B.thighL, B.shinL, B.footL, B.toeL], [B.thighR, B.shinR, B.footR, B.toeR]], j = J[k], o = J[1 - k], Y = [0, 1, 0];
+    const dl = Math.hypot(...s.dir) || 1, d = [s.dir[0] / dl, 0, s.dir[1] / dl], left = [d[2], 0, -d[0]], along = (a, f, u = 0, l = 0) => [a[0] + d[0] * f + left[0] * l, a[1] + u, a[2] + d[2] * f + left[2] * l];
+    const on = smooth(-T0, -T0 * 0.5, t) * (1 - smooth(0.2, 0.44, t)), back = smooth(-T0, -T0 * 0.4, t) * (1 - smooth(-T0 * 0.4, 0.02, t)), thru = smooth(-0.03, 0.13, t) * (1 - smooth(0.2, 0.44, t)); if (on <= 0) return;
+    const tw = sd * (0.42 * back - 0.4 * thru) * pw; P.turn(0, 0, 1, 0, tw, true); P.turn(0, 0, 0, 1, sd * S.tilt * on, true); P.turn(B.spine, 0, 1, 0, -tw * 1.5); P.turn(B.spine, 1, 0, 0, -0.16 * pw * back + S.lean * on + 0.14 * pw * thru); P.hip[0] -= sd * S.tilt * 0.35 * on; P.hip[1] -= (0.03 + 0.03 * pw) * on;
+    const far = k ? B.uarmL : B.uarmR, own = k ? B.uarmR : B.uarmL; P.turn(far, 0, 0, 1, -sd * (0.35 + 0.75 * pw) * on, true); P.turn(far, 1, 0, 0, (0.5 * back - 0.7 * thru) * pw, true); P.turn(own, 0, 0, 1, sd * 0.35 * pw * on, true); P.turn(own, 1, 0, 0, (-0.35 * back + 0.75 * thru) * pw, true); P.turn(B.head, 1, 0, 0, 0.22 * on * (1 - thru)); P.solve();
+    // the standing foot: next to the ball, and it stays there while he moves over it
+    const head = Math.atan2(d[0], d[2]), turnIn = clamp(head, -0.7, 0.7), rest = H[o[2] * 3 + 1], hold = clamp(t, -0.12, 0.16), stand = along([s.at[0] - s.vel[0] * hold, 0, s.at[2] - s.vel[1] * hold], S.heel ? 0.1 : -0.07, 0, -sd * 0.25), wp = smooth(-T0 * 0.75, -T0 * 0.35, t) * (1 - smooth(0.1, 0.3, t)); stand[1] = rest;
+    const A0 = V(P.p, o[2] * 3), Fo = near4(Q4(P.w, o[2] * 4), about(Y, turnIn), wp), At = mix3(A0, stand, wp); const away = Math.hypot(stand[0] - P.hip[0], stand[2] - P.hip[2]) - 0.2; if (away > 0) { const q = (Math.min(away, 0.45) / (away + 0.2)) * wp; P.hip[0] += (stand[0] - P.hip[0]) * q; P.hip[2] += (stand[2] - P.hip[2]) * q; P.solve(); } // steps to the ball instead of leaning over to it
+    const Hp = V(P.p, o[0] * 3), L = len(sub(V(H, o[1] * 3), V(H, o[0] * 3))) + len(sub(V(H, o[2] * 3), V(H, o[1] * 3)));
+    const flat = Math.hypot(At[0] - Hp[0], At[2] - Hp[2]), drop = clamp(Hp[1] - At[1] - Math.sqrt(Math.max(0.01, (L * 0.985) ** 2 - flat * flat)), 0, 0.12); if (drop > 0) { P.hip[1] -= drop; P.solve(); }
+    // the kicking foot: which part of the boot meets the ball, and the path before and after
+    const F = sub(V(H, j[3] * 3), V(H, j[2] * 3)), spot = S.heel ? [0, -0.02, -0.06] : F.map((v) => v * S.at), Qc = S.heel ? about(Y, 0) : mul(about(Y, head + sd * S.out), about([1, 0, 0], S.toe)), r = rotv(Qc, spot), C = along([s.at[0] - r[0], Math.max(0.055, s.at[1] - 0.04) - r[1], s.at[2] - r[2]], -0.155); C[1] = Math.max(C[1], rest * 0.8);
+    const N = V(P.p, j[2] * 3), Fk = Q4(P.w, j[2] * 4), bk = along(C, -S.bs * (0.55 + 0.45 * pw), S.bh * (0.5 + 0.5 * pw), sd * 0.07), end = along(C, S.ft * (0.5 + 0.5 * pw), S.fh * (0.35 + 0.65 * pw) + (s.lift || 0), -sd * S.cross), T1 = T0 * 0.45; let X;
+    if (t < -T1) X = mix3(N, bk, smooth(-T0, -T1, t)); else if (t < 0) X = bez(bk, along(C, -0.22, 0.015), C, ((t + T1) / T1) ** 1.35); else if (t < 0.17) X = bez(C, along(C, S.ft * 0.6, 0.02), end, 1 - (1 - t / 0.17) ** 1.8); else X = mix3(end, N, smooth(0.17, 0.44, t));
+    const wq = smooth(-T0 * 0.85, -T0 * 0.3, t) * (1 - smooth(0.12, 0.4, t)); legTo(P, o[0], o[1], o[2], At, Fo); legTo(P, j[0], j[1], j[2], X, near4(Fk, Qc, wq)); P.solve();
+  }
+  /** puts a boot on the ball. at: the ball in his own frame, from: the side of the ball the boot is on, w: 0 free leg, 1 on the ball, foot: 0 left, 1 right, or the nearer one */
+  reach(P, R, flying) {
+    const B = this.kit.b, w = R.w; if (R.part && R.part !== "foot") { // the head or the hands: his whole body goes a little way towards the ball, the arms do the rest
+      const stay = !flying && R.part === "hands" ? [[B.thighL, B.shinL, B.footL], [B.thighR, B.shinR, B.footR]].map((j) => [j, V(P.p, j[2] * 3), Q4(P.w, j[2] * 4)]) : null, low = stay ? smooth(1.0, 0.25, R.at[1]) * w : 0; if (low > 0) { P.hip[1] -= 0.4 * low; P.hip[2] -= 0.12 * low; P.turn(B.spine, 1, 0, 0, 0.55 * low); P.turn(B.chest, 1, 0, 0, 0.3 * low); P.turn(B.head, 1, 0, 0, -0.35 * low); P.solve(); } // a low ball: he goes down with his knees
+      const hd = V(P.p, B.head * 3), S = R.part === "head" ? [hd[0], hd[1] + 0.1, hd[2] + 0.09] : V(P.p, B.chest * 3), g = sub(R.at, S), l = len(g), far = R.part === "head" ? 0.07 : 0.62, m = l > far ? Math.min(0.5, l - far) / l : 0; P.hip[0] += g[0] * m * w; P.hip[1] += clamp(g[1] * m, -0.25, 0.45) * w; P.hip[2] += g[2] * m * w; P.solve(); if (R.part === "head") return; if (stay) { const sx = g[0] * m * w * 0.7; for (const [j, f, q] of stay) legTo(P, j[0], j[1], j[2], [f[0] + sx, f[1], f[2]], q); P.solve(); }
+      for (const [k, u, f, h] of [[1, B.uarmL, B.farmL, B.handL], [-1, B.uarmR, B.farmR, B.handR]]) { const A = V(P.p, h * 3), c = [R.at[0] + k * 0.09, R.at[1], R.at[2] - 0.05]; legTo(P, u, f, h, A.map((v, i) => v + (c[i] - v) * w), Q4(P.w, h * 4)); } P.solve(); return; }
+    const J = [[B.thighL, B.shinL, B.footL, B.toeL], [B.thighR, B.shinR, B.footR, B.toeR]], to = [R.at[0] + R.from[0] * 0.15, Math.max(0.05, R.at[1] - 0.045), R.at[2] + R.from[1] * 0.15], mid = (j) => { const a = V(P.p, j[2] * 3), t = V(P.p, j[3] * 3); return a.map((v, i) => v + (t[i] - v) * 0.8); }, gap = (j) => len(sub(mid(j), to));
+    const k = R.foot ?? (this.foot ??= gap(J[0]) < gap(J[1]) ? 0 : 1); R.foot = k; const j = J[k], o = J[1 - k], rest = V(P.p, o[2] * 3), fo = Q4(P.w, o[2] * 4), fk = Q4(P.w, j[2] * 4), C = mid(j), A = V(P.p, j[2] * 3), T = A.map((v, i) => v + (to[i] - C[i]) * w), H = V(P.p, j[0] * 3), L = this.kit.leg ?? (this.kit.leg = len(sub(V(this.kit.heads, j[1] * 3), V(this.kit.heads, j[0] * 3))) + len(sub(V(this.kit.heads, j[2] * 3), V(this.kit.heads, j[1] * 3))));
+    const flat = Math.hypot(T[0] - H[0], T[2] - H[2]), drop = clamp(H[1] - T[1] - Math.sqrt(Math.max(0.01, (L * 0.985) ** 2 - flat * flat)), 0, 0.07); if (drop > 0) { P.hip[1] -= drop; P.solve(); } // bends the standing leg when the ball is far away
+    if (drop > 0) legTo(P, o[0], o[1], o[2], rest, fo); legTo(P, j[0], j[1], j[2], T, fk); P.solve();
+  }
   /** knocked off balance: falls forward for a moment, throws the arms out and finds his feet again */
   stagger(P, t) { const B = this.kit.b, e = smooth(0, 0.14, t) * (1 - smooth(0.4, 0.95, t)); if (e <= 0) return; const w = Math.sin(t * 13); P.hip[1] -= 0.09 * e; P.turn(0, 1, 0, 0, 0.2 * e, true); P.turn(0, 0, 0, 1, 0.12 * w * e, true); P.turn(B.spine, 1, 0, 0, 0.38 * e); P.turn(B.chest, 0, 1, 0, 0.2 * w * e); P.turn(B.uarmL, 0, 0, 1, (0.95 + 0.4 * w) * e, true); P.turn(B.uarmR, 0, 0, 1, -(0.95 - 0.4 * w) * e, true); P.turn(B.head, 1, 0, 0, -0.35 * e); }
   dive(P, d) { // out: 0-1 back on the feet; k: 0 set -> 1 full stretch -> 2 on the ground; side: +1 = player's left; h: target height
-    const B = this.kit.b, o = 1 - smooth(0, 1, d.out || 0), e = smooth(0, 0.8, d.k) * o, g = smooth(1, 1.6, d.k) * o, push = smooth(0, 0.3, d.k) * (1 - smooth(0.4, 0.9, d.k)) * o, s = d.side, up = d.h * (1 - g), near = s > 0 ? "L" : "R", far = s > 0 ? "R" : "L";
+    const B = this.kit.b, o = 1 - smooth(0, 1, d.out || 0), e = smooth(0, 0.96, d.k) * o, g = smooth(1, 1.6, d.k) * o, push = smooth(0, 0.3, d.k) * (1 - smooth(0.4, 0.9, d.k)) * o, s = d.side, up = d.h * (1 - g), near = s > 0 ? "L" : "R", far = s > 0 ? "R" : "L";
     P.turn(0, 0, 0, 1, -s * e * (1.38 - 0.55 * up + 0.12 * g), true); P.hip[1] = P.hip[1] * (1 - e) + (0.5 + d.h * 0.62) * e; P.hip[1] = P.hip[1] * (1 - g) + 0.16 * g - 0.16 * push; P.turn(B.spine, 0, 0, 1, -s * 0.18 * e * (1 - g));
-    P.turn(B["uarm" + near], 0, 0, 1, s * 2.95 * e, true); P.turn(B["uarm" + far], 0, 0, 1, -s * 3.2 * e, true); P.turn(B["uarm" + far], 1, 0, 0, -0.35 * e, true); // both hands go to the ball
+    const rest = 1 - 0.4 * smooth(1.5, 2, d.k); P.turn(B["uarm" + near], 0, 0, 1, s * 2.95 * e * rest, true); P.turn(B["uarm" + far], 0, 0, 1, -s * 3.2 * e * rest, true); if (d.k <= 0) { P.hip[1] -= 0.12; P.turn(B.spine, 1, 0, 0, 0.2); } P.turn(B["uarm" + far], 1, 0, 0, -0.35 * e, true); // both hands go to the ball
     const leg = (b, x, a) => P.turn(B[b], 1, 0, 0, x * a, true); leg("thigh" + near, -0.55, push); leg("shin" + near, 1.0, push); leg("thigh" + far, -0.7, e * (1 - 0.5 * g)); leg("shin" + far, 1.1, e * (1 - 0.4 * g)); leg("thigh" + near, 0.15, e); leg("shin" + near, 0.35, e);
   }
   dispose() { for (const m of this.meshes) { m.userData.lods.forEach((g) => g.dispose()); m.material.dispose(); } this.meshes[1].material.map?.dispose(); this.skel.dispose(); }

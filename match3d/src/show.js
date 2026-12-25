@@ -15,7 +15,7 @@ export const show = {
   tourMove(dt) {
     const I = this.intro, c = this.camera, box = this.$(".txg-tour"); I.t += dt; let t = I.t, i = 0; while (i < LEN.length && t > LEN[i]) t -= LEN[i++]; if (i >= LEN.length) { this.endTour(); return; } const k = t / LEN[i], e = ease(k), P = this.camP, T = this.camT;
     if (i !== I.i) { I.i = i; if (i) this.wipe(); const s = I.star[i - 2]; for (const m of this.actors) m.root.visible = !s || m === s.model || m.root.position.distanceTo(s.model.root.position) > 4; const f = this.cfg; box.innerHTML = i === 0 ? `<div class="tr-t"><em>${HOUR[f.time] || ""}, ${(SKIES[f.weather] || "Clear").toLowerCase()}</em><strong>${esc(f.clubs[0])}<i>v</i>${esc(f.clubs[1])}</strong></div>` : s ? `<div class="tr-p" style="--c:${this.colours[s.team]}"><b>${s.ovr}</b><div><em>Player to watch</em><strong>${esc(s.name)}</strong><span>${esc(this.match.teams[s.team].name)}</span></div></div>` : ""; }
-    if (i === 0) { const a = lerp(2.5, 1.95, e), r = lerp(118, 86, e); P.set(Math.cos(a) * r, lerp(58, 34, e), Math.sin(a) * r); T.set(0, lerp(4, 0, e), lerp(-6, 0, e)); c.fov = 36; }
+    if (i === 0) { P.set(lerp(47, 20, k), lerp(9.5, 5.5, e), lerp(29, 24, k)); T.set(lerp(-14, -22, k), lerp(4.5, 3.6, e), lerp(-22, -20, k)); c.fov = 46; } // inside the ground from the first second
     else if (i === 1) { P.set(lerp(-34, -14, k), lerp(0.7, 1.5, e), lerp(25, 21, k)); T.set(lerp(-6, 14, k), lerp(3.4, 2.2, e), -26); c.fov = 40; }
     else if (i < 4) { const p = I.star[i - 2], q = p.model.root.position, a = p.yaw + lerp(-0.75, -0.25, k), d = lerp(3.3, 2.5, e); P.set(q.x + Math.cos(a) * d, 1.35, q.z + Math.sin(a) * d); T.set(q.x - Math.sin(a) * 0.35, lerp(1.1, 1.3, e), q.z + Math.cos(a) * 0.35); c.fov = 32; }
     else { P.set(0, lerp(3, 17, e), lerp(20, W + 27, e)); T.set(0, 0.8, lerp(-4, -1, e)); c.fov = lerp(40, 16.5, e); }
@@ -40,7 +40,7 @@ export const show = {
     this.models.forEach((m, k) => { const o = k * 3, r = m.root; r.position.set(lerp(A.p[o], B.p[o], u), 0, lerp(A.p[o + 1], B.p[o + 1], u)); r.rotation.y = turn(A.p[o + 2], B.p[o + 2]); const M = m.skel.boneMatrices, a = A.m[k], c = B.m[k]; for (let q = 0; q < M.length; q++) M[q] = a[q] + (c[q] - a[q]) * u; });
     this.stadium.ball.quaternion.fromArray(A.q); const c = this.camera, x = b[0]; if (R.part) { c.position.set(C.sd * (L + 6.8), 2.7, clamp(b[2] * 0.4, -5, 5) + 4.6); c.lookAt(lerp(x, C.sd * L, 0.25), 1.1, b[2]); c.fov = 38; } else { c.position.set(lerp(x, C.sd * 38, 0.5), 3, clamp(b[2] + 13, 6, 32)); c.lookAt(x, 0.9, b[2]); c.fov = 32; } c.updateProjectionMatrix();
     for (const m of this.models) { const o = m.root.position; m.root.visible = (o.x - c.position.x) ** 2 + (o.z - c.position.z) ** 2 > 7; m.tag.visible = false; }
-    this.stadium.update(dt, this.tmpB.set(...b), { x: clamp(x, -36, 36), z: clamp(b[2] * 0.6, -14, 14) }, c, this.actors); this.lods(); for (const o of [this.ring, this.ring2, this.arrow, this.aimDot]) o.visible = false; this.sound.crowd(0.4, dt, this.stadium.air.rain); this.post.render(this.scene, c, 1, this.stadium.air.lamps);
+    this.stadium.update(dt, this.tmpB.set(...b), { x: clamp(x, -36, 36), z: clamp(b[2] * 0.6, -14, 14) }, c, this.actors); this.lods(); for (const o of [this.ring, this.ring2, this.passArrow, this.aimDot]) o.visible = false; this.names([]); this.sound.crowd(0.4, dt, this.stadium.air.rain); this.post.render(this.scene, c, 1, this.stadium.air.lamps);
   },
 
   // ------------------------------------------------------------ after the final whistle
